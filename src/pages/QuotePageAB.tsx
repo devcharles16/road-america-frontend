@@ -7,7 +7,9 @@ import {
   type RunningCondition,
   type TransportType,
 } from "../services/shipmentsService";
-import { fetchNhtsaMakes, fetchNhtsaModels, getVehicleYears } from "../services/nhtsaService";
+import { getCatalogMakes, fetchNhtsaModels, getVehicleYears } from "../services/nhtsaService";
+import { rankSuggestions } from "../services/vehicleSearch";
+import { isKnownMakeOrAlias } from "../services/vehicleCatalog";
 import { ChevronRight, ChevronLeft, CheckCircle2, Loader2, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -64,7 +66,6 @@ const QuotePageAB = () => {
 
   // Data fetching state for Make/Model
   const [years, setYears] = useState<string[]>([]);
-  const [makes, setMakes] = useState<string[]>([]);
   const [models, setModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   
@@ -79,17 +80,22 @@ const QuotePageAB = () => {
 
   useEffect(() => {
     setYears(getVehicleYears());
-    fetchNhtsaMakes().then(setMakes);
   }, []);
 
   useEffect(() => {
+    let current = true; // ignore a response for an earlier year/make
     if (step === 5 && form.vehicleYear && form.vehicleMake) {
+      setModels([]);
       setLoadingModels(true);
       fetchNhtsaModels(form.vehicleYear, form.vehicleMake).then((data) => {
+        if (!current) return;
         setModels(data);
         setLoadingModels(false);
       });
     }
+    return () => {
+      current = false;
+    };
   }, [step, form.vehicleYear, form.vehicleMake]);
 
   // Auto-advance logic for screens that only need one tap
@@ -200,8 +206,9 @@ const QuotePageAB = () => {
   const isStep2Valid = form.deliveryCity.trim() !== "" && form.deliveryState !== "";
   const isStep11Valid = form.firstName.trim() !== "" && form.email.trim() !== "" && form.phone.replace(/\D/g, "").length >= 10;
 
-  const filteredMakes = makes.filter(m => m.toLowerCase().includes(makeSearch.toLowerCase()));
-  const filteredModels = models.filter(m => m.toLowerCase().includes(modelSearch.toLowerCase()));
+  // Curated U.S.-market make suggestions; matches start of the name or a word in it.
+  const filteredMakes = rankSuggestions(getCatalogMakes(), makeSearch, 100);
+  const filteredModels = rankSuggestions(models, modelSearch, 200);
 
   // Reusable button styles for mobile-friendliness
   const tapButtonClass = "w-full bg-[#172B3D]/5 border border-[#172B3D]/10 hover:border-brand-red hover:bg-brand-red/10 text-text-primary rounded-2xl p-5 text-left font-medium transition-all flex items-center justify-between group";
@@ -446,6 +453,14 @@ const QuotePageAB = () => {
                   ))}
                   {filteredMakes.length === 0 && (
                     <p className="text-text-muted text-center py-4">No makes found.</p>
+                  )}
+                  {makeSearch.trim() && !isKnownMakeOrAlias(makeSearch) && (
+                    <button
+                      onClick={() => handleTapSelection("vehicleMake", makeSearch.trim())}
+                      className="w-full border border-dashed border-[#172B3D]/20 hover:border-brand-red rounded-xl p-4 text-left font-medium transition-all"
+                    >
+                      Not listed? Use "{makeSearch.trim()}" as typed (classic, imported or unlisted vehicles)
+                    </button>
                   )}
                 </div>
               </div>

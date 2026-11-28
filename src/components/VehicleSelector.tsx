@@ -1,7 +1,13 @@
 
 // src/components/VehicleSelector.tsx
-import { useState, useEffect, useRef } from "react";
-import { fetchNhtsaMakes, fetchNhtsaModels, getVehicleYears } from "../services/nhtsaService";
+//
+// Year / make / model inputs with suggestions: curated U.S.-market make suggestions and NHTSA
+// model suggestions for that exact make and year (not a verified U.S.-sales catalog). The
+// inputs are free text, so any vehicle can be entered manually; saved values and field names
+// are unchanged.
+import { useState, useEffect, useRef, useMemo } from "react";
+import { getCatalogMakes, lookupModels, getVehicleYears, type ModelLookupStatus } from "../services/nhtsaService";
+import { rankSuggestions } from "../services/vehicleSearch";
 import { ChevronDown, Loader2 } from "lucide-react";
 
 interface VehicleSelectorProps {
@@ -14,48 +20,36 @@ interface VehicleSelectorProps {
 }
 
 export default function VehicleSelector({ year, make, model, onChange, className }: VehicleSelectorProps) {
-    const [years, setYears] = useState<string[]>([]);
-    const [makes, setMakes] = useState<string[]>([]);
-    const [models, setModels] = useState<string[]>([]);
+    const years = useMemo(() => getVehicleYears(), []);
+    const makeItems = useMemo(() => getCatalogMakes(), []);
 
-    const [loadingMakes, setLoadingMakes] = useState(false);
-    const [loadingModels, setLoadingModels] = useState(false);
-
-    // Suggestions state
-    const [makeSuggestions, setMakeSuggestions] = useState<string[]>([]);
-    const [modelSuggestions, setModelSuggestions] = useState<string[]>([]);
+    // Latest model lookup, tagged with the year+make it was for.
+    const [lookup, setLookup] = useState<{ key: string; status: ModelLookupStatus; models: string[] } | null>(null);
+    const lookupKey = year && make.trim() ? `${year}|${make}` : "";
+    const current = lookup && lookup.key === lookupKey ? lookup : null;
+    const loadingModels = lookupKey !== "" && !current;
+    const models = current?.models ?? [];
+    const modelStatus: ModelLookupStatus = current?.status ?? "empty";
 
     const [showMakeDropdown, setShowMakeDropdown] = useState(false);
+    // True while the customer is typing a make (until blur, Enter or picking a suggestion).
+    const [editingMake, setEditingMake] = useState(false);
     const [showModelDropdown, setShowModelDropdown] = useState(false);
 
     const makeRef = useRef<HTMLDivElement>(null);
     const modelRef = useRef<HTMLDivElement>(null);
 
-    // 1. Init Years and Makes on mount
+    // Models for the selected year + make. A response for an earlier year/make is ignored.
     useEffect(() => {
-        setYears(getVehicleYears());
-
-        setLoadingMakes(true);
-        fetchNhtsaMakes().then((data) => {
-            setMakes(data);
-            setLoadingMakes(false);
+        if (!lookupKey) return;
+        let active = true;
+        lookupModels(year, make).then((result) => {
+            if (active) setLookup({ key: lookupKey, ...result });
         });
-    }, []);
-
-    // 2. Fetch Models when Year or Make changes
-    useEffect(() => {
-        if (year && make) {
-            // Only fetch if make is a "known" make, or just try fetching regardless?
-            // Let's try fetching if we have both values.
-            setLoadingModels(true);
-            fetchNhtsaModels(year, make).then((data) => {
-                setModels(data);
-                setLoadingModels(false);
-            });
-        } else {
-            setModels([]);
-        }
-    }, [year, make]);
+        return () => {
+            active = false;
+        };
+    }, [lookupKey, year, make]);
 
     // Click outside to close dropdowns
     useEffect(() => {
@@ -71,6 +65,9 @@ export default function VehicleSelector({ year, make, model, onChange, className
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    const makeSuggestions = make.trim() ? rankSuggestions(makeItems, make) : [];
+    const modelSuggestions = rankSuggestions(models, model);
+
     // -- Handlers --
 
     const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -82,18 +79,8 @@ export default function VehicleSelector({ year, make, model, onChange, className
     const handleMakeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
         onChange("vehicleMake", val);
-
-        // Filter suggestions
-        if (val.trim() === "") {
-            setMakeSuggestions([]);
-            setShowMakeDropdown(false);
-        } else {
-            const lowerVal = val.toLowerCase();
-            const filtered = makes.filter((m) => m.toLowerCase().includes(lowerVal));
-            setMakeSuggestions(filtered.slice(0, 50)); // Limit to 50
-            setShowMakeDropdown(true);
-        }
-
+        setShowMakeDropdown(val.trim() !== "");
+        setEditingMake(true);
         // Clear model when make changes
         if (model) onChange("vehicleModel", "");
     };
@@ -101,22 +88,13 @@ export default function VehicleSelector({ year, make, model, onChange, className
     const handleSelectMake = (val: string) => {
         onChange("vehicleMake", val);
         setShowMakeDropdown(false);
+        setEditingMake(false);
         if (model) onChange("vehicleModel", "");
     };
 
     const handleModelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const val = e.target.value;
-        onChange("vehicleModel", val);
-
-        if (val.trim() === "") {
-            setModelSuggestions([]);
-            setShowModelDropdown(false);
-        } else {
-            const lowerVal = val.toLowerCase();
-            const filtered = models.filter((m) => m.toLowerCase().includes(lowerVal));
-            setModelSuggestions(filtered.slice(0, 50));
-            setShowModelDropdown(true);
-        }
+        onChange("vehicleModel", e.target.value);
+        setShowModelDropdown(true);
     };
 
     const handleSelectModel = (val: string) => {
@@ -124,110 +102,123 @@ export default function VehicleSelector({ year, make, model, onChange, className
         setShowModelDropdown(false);
     };
 
+    let lookupNote = "";
+    if (year && make.trim() && !loadingModels) {
+        if (modelStatus === "error") lookupNote = "Model suggestions are unavailable right now. Please type the model.";
+        // Unlisted-make guidance waits until the make is confirmed (blur/Enter) while
+        // matching suggestions are still on offer, so it doesn't flash during typing.
+        else if (modelStatus === "unknown_make" && !(editingMake && makeSuggestions.length > 0))
+            lookupNote = "Make not in our list. Please type the model.";
+        else if (modelStatus === "empty") lookupNote = `No ${year} models listed for this make. Please type the model.`;
+    }
+
     return (
-        <div className={`grid grid-cols-1 md:grid-cols-3 gap-3 ${className}`}>
-            {/* YEAR */}
-            <div className="relative">
-                <select
-                    value={year}
-                    onChange={handleYearChange}
-                    className="w-full h-10 appearance-none bg-gray-50 border border-gray-200 rounded-lg px-3 text-sm focus:bg-white focus:border-brand-red focus:ring-4 focus:ring-brand-red/10 outline-none transition-all font-medium text-gray-700"
-                >
-                    <option value="">Year</option>
-                    {years.map((y) => (
-                        <option key={y} value={y}>
-                            {y}
-                        </option>
-                    ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                    <ChevronDown className="w-3 h-3" />
-                </div>
-            </div>
-
-            {/* MAKE */}
-            <div className="relative" ref={makeRef}>
-                <input
-                    type="text"
-                    value={make}
-                    onChange={handleMakeChange}
-                    onFocus={() => {
-                        if (make) {
-                            const lowerVal = make.toLowerCase();
-                            setMakeSuggestions(makes.filter(m => m.toLowerCase().includes(lowerVal)).slice(0, 50));
-                            setShowMakeDropdown(true);
-                        }
-                    }}
-                    placeholder={loadingMakes ? "Loading..." : "Make"}
-                    className="w-full h-10 bg-gray-50 border border-gray-200 rounded-lg px-3 text-sm focus:bg-white focus:border-brand-red focus:ring-4 focus:ring-brand-red/10 outline-none transition-all font-medium text-gray-900 placeholder:text-gray-400"
-                    autoComplete="off"
-                />
-                {loadingMakes && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                    </div>
-                )}
-
-                {/* Make Dropdown */}
-                {showMakeDropdown && makeSuggestions.length > 0 && (
-                    <ul className="absolute z-50 left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                        {makeSuggestions.map((m) => (
-                            <li
-                                key={m}
-                                onClick={() => handleSelectMake(m)}
-                                className="px-4 py-2 text-sm text-gray-700 hover:bg-brand-red/5 hover:text-brand-red cursor-pointer"
-                            >
-                                {m}
-                            </li>
+        <div className={className}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* YEAR */}
+                <div className="relative">
+                    <select
+                        value={year}
+                        onChange={handleYearChange}
+                        aria-label="Vehicle year"
+                        className="w-full h-10 appearance-none bg-gray-50 border border-gray-200 rounded-lg px-3 text-sm focus:bg-white focus:border-brand-red focus:ring-4 focus:ring-brand-red/10 outline-none transition-all font-medium text-gray-700"
+                    >
+                        <option value="">Year</option>
+                        {years.map((y) => (
+                            <option key={y} value={y}>
+                                {y}
+                            </option>
                         ))}
-                    </ul>
-                )}
-            </div>
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                        <ChevronDown className="w-3 h-3" />
+                    </div>
+                </div>
 
-            {/* MODEL */}
-            <div className="relative" ref={modelRef}>
-                <input
-                    type="text"
-                    value={model}
-                    onChange={handleModelChange}
-                    onFocus={() => {
-                        if (model) {
-                            const lowerVal = model.toLowerCase();
-                            setModelSuggestions(models.filter(m => m.toLowerCase().includes(lowerVal)).slice(0, 50));
-                            setShowModelDropdown(true);
-                        } else if (models.length > 0) {
-                            setModelSuggestions(models.slice(0, 50));
-                            setShowModelDropdown(true);
-                        }
-                    }}
-                    disabled={!year || !make} // Disable if no year/make
-                    placeholder={loadingModels ? "Loading..." : "Model"}
-                    className={`w-full h-10 border border-gray-200 rounded-lg px-3 text-sm outline-none transition-all font-medium text-gray-900 placeholder:text-gray-400
+                {/* MAKE */}
+                <div className="relative" ref={makeRef}>
+                    <input
+                        type="text"
+                        value={make}
+                        onChange={handleMakeChange}
+                        onFocus={() => {
+                            if (make.trim()) setShowMakeDropdown(true);
+                        }}
+                        onBlur={() => setEditingMake(false)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                                setEditingMake(false);
+                                setShowMakeDropdown(false);
+                            }
+                        }}
+                        placeholder="Make"
+                        aria-label="Vehicle make"
+                        className="w-full h-10 bg-gray-50 border border-gray-200 rounded-lg px-3 text-sm focus:bg-white focus:border-brand-red focus:ring-4 focus:ring-brand-red/10 outline-none transition-all font-medium text-gray-900 placeholder:text-gray-400"
+                        autoComplete="off"
+                    />
+
+                    {/* Make Dropdown */}
+                    {showMakeDropdown && makeSuggestions.length > 0 && (
+                        <ul
+                            onMouseDown={(e) => e.preventDefault()} // keep focus so the note doesn't flash before the click
+                            className="absolute z-50 left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg"
+                        >
+                            {makeSuggestions.map((m) => (
+                                <li
+                                    key={m}
+                                    onClick={() => handleSelectMake(m)}
+                                    className="px-4 py-2 text-sm text-gray-700 hover:bg-brand-red/5 hover:text-brand-red cursor-pointer"
+                                >
+                                    {m}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+
+                {/* MODEL */}
+                <div className="relative" ref={modelRef}>
+                    <input
+                        type="text"
+                        value={model}
+                        onChange={handleModelChange}
+                        onFocus={() => {
+                            if (models.length > 0) setShowModelDropdown(true);
+                        }}
+                        disabled={!year || !make} // Disable if no year/make
+                        placeholder={loadingModels ? "Loading..." : "Model"}
+                        aria-label="Vehicle model"
+                        className={`w-full h-10 border border-gray-200 rounded-lg px-3 text-sm outline-none transition-all font-medium text-gray-900 placeholder:text-gray-400
             ${!year || !make ? "bg-gray-100 cursor-not-allowed opacity-70" : "bg-gray-50 focus:bg-white focus:border-brand-red focus:ring-4 focus:ring-brand-red/10"}
           `}
-                    autoComplete="off"
-                />
-                {loadingModels && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                    </div>
-                )}
+                        autoComplete="off"
+                    />
+                    {loadingModels && (
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                        </div>
+                    )}
 
-                {/* Model Dropdown */}
-                {showModelDropdown && modelSuggestions.length > 0 && (
-                    <ul className="absolute z-50 left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                        {modelSuggestions.map((m) => (
-                            <li
-                                key={m}
-                                onClick={() => handleSelectModel(m)}
-                                className="px-4 py-2 text-sm text-gray-700 hover:bg-brand-red/5 hover:text-brand-red cursor-pointer"
-                            >
-                                {m}
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                    {/* Model Dropdown */}
+                    {showModelDropdown && modelSuggestions.length > 0 && (
+                        <ul className="absolute z-50 left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
+                            {modelSuggestions.map((m) => (
+                                <li
+                                    key={m}
+                                    onClick={() => handleSelectModel(m)}
+                                    className="px-4 py-2 text-sm text-gray-700 hover:bg-brand-red/5 hover:text-brand-red cursor-pointer"
+                                >
+                                    {m}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             </div>
+            <p className="mt-1.5 text-xs text-gray-500" aria-live="polite">
+                {lookupNote && <span className="text-amber-700">{lookupNote} </span>}
+                Not listed? Type the make and model yourself. Manual entry is fine for classic, imported or unlisted vehicles.
+            </p>
         </div>
     );
 }
