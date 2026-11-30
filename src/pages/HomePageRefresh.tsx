@@ -9,6 +9,22 @@ import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
 import HomeQuoteForm from "../components/HomeQuoteForm";
 import transportImg from "../assets/homepage/transport.webp";
+
+// transport.webp: "2015 Peterbilt 388 car hauler in Black, Front Left, 09-26-2022" by Elise240SX,
+// Wikimedia Commons, CC BY-SA 4.0; cropped (cab removed). The cropped image is shared under the same
+// licence. Details: src/assets/homepage/PHOTO-CREDITS.md.
+const PHOTO_SOURCE_URL = "https://commons.wikimedia.org/wiki/File:2015_Peterbilt_388_car_hauler_in_Black,_Front_Left,_09-26-2022.jpg";
+const PHOTO_LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
+
+function PhotoCredit({ className }: { className: string }) {
+  return (
+    <span className={className}>
+      Photo: Elise240SX /{" "}
+      <a href={PHOTO_SOURCE_URL} target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,{" "}
+      <a href={PHOTO_LICENSE_URL} target="_blank" rel="noopener noreferrer license">CC BY-SA 4.0</a>, cropped
+    </span>
+  );
+}
 import founderImg from "../assets/homepage/founder.webp";
 import "./homepageRefresh.css";
 
@@ -95,6 +111,7 @@ export default function HomePageRefresh() {
           </div>
           <HomeQuoteForm />
         </div>
+        <PhotoCredit className="photo-credit hero-credit" />
       </section>
 
       <section className="proof" aria-label="Verify Road America and payment information">
@@ -265,7 +282,10 @@ export default function HomePageRefresh() {
 
       <section className="section" id="services">
         <div className="wrap service-grid">
-          <img className="service-img" src={transportImg} alt="Open carrier transportation for everyday vehicles" loading="lazy" />
+          <figure className="service-figure">
+            <img className="service-img" src={transportImg} alt="Open carrier transportation for everyday vehicles" loading="lazy" />
+            <figcaption><PhotoCredit className="photo-credit" /></figcaption>
+          </figure>
           <div>
             <div className="eyebrow">THE RIGHT TRANSPORT FOR YOUR VEHICLE</div>
             <h2>Daily driver.<br />Dream purchase.<br />We’ll help you move it.</h2>
