@@ -1,0 +1,351 @@
+/*
+ * Homepage refresh styles, ported from the approved prototype (recovered source,
+ * road-america-refresh prototype index.html). Values are the prototype's final
+ * resolved values (its later style blocks override earlier ones).
+ *
+ * Every rule is scoped to .ra-home so the shared header, footer and all other pages
+ * keep their existing styling. Manrope is declared here and used only inside .ra-home.
+ */
+
+@font-face { font-family: "Manrope"; src: url("../assets/homepage/fonts/manrope-400.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("../assets/homepage/fonts/manrope-500.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("../assets/homepage/fonts/manrope-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("../assets/homepage/fonts/manrope-700.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("../assets/homepage/fonts/manrope-800.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+
+/* ---------- Base (restores prototype defaults under Tailwind's preflight) ---------- */
+.ra-home {
+  --ink: #172b3d; --red: #c9362b; --cream: #faf7f2; --muted: #5c6a76; --gold: #d6ad61;
+  font-family: Manrope, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background: #fff;
+  line-height: normal;
+}
+.ra-home *, .ra-home *::before, .ra-home *::after { box-sizing: border-box; }
+.ra-home a { color: inherit; text-decoration: none; }
+.ra-home button, .ra-home input, .ra-home select { font: inherit; }
+.ra-home button, .ra-home a, .ra-home input, .ra-home select, .ra-home summary { outline-offset: 5px; }
+.ra-home button { cursor: pointer; }
+.ra-home p { margin: 1em 0; line-height: 1.65; }
+.ra-home h2 { font-size: clamp(30px, 3.3vw, 44px); line-height: 1.15; letter-spacing: -1.8px; margin: 14px 0 18px; font-weight: 800; }
+.ra-home h3 { font-size: 1.17em; font-weight: 700; margin: 1em 0; letter-spacing: -.4px; line-height: normal; }
+.ra-home img { display: inline; max-width: none; }
+
+.ra-home .wrap { max-width: 1220px; margin: auto; padding: 0 36px; }
+.ra-home .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 18px;
+  background: var(--red); color: #fff; border: 0; border-radius: 7px; padding: 17px 23px;
+  font-weight: 800; font-size: 14px; min-height: 49px; transition: background .2s, transform .2s;
+}
+.ra-home .btn:hover { background: #b93025; transform: translateY(-2px); }
+.ra-home .btn.btn-outline { background: transparent; color: var(--ink); border: 1px solid #bac0c6; }
+.ra-home .btn.btn-outline:hover { background: #b93025; }
+.ra-home .eyebrow { text-transform: uppercase; font-weight: 700; letter-spacing: 1.7px; font-size: 10px; }
+.ra-home .actions { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.ra-home .text-link { font-size: 14px; border-bottom: 1px solid #84909b; padding-bottom: 5px; }
+.ra-home .tick { color: #376c60; font-style: normal; }
+.ra-home .section { padding: 86px 0; }
+
+/* ---------- Benefit bar ---------- */
+.ra-home .benefit-bar { font-size: 10px; font-weight: 600; background: #172b3d; color: #fff; text-align: center; padding: 9px 20px; letter-spacing: .1px; }
+.ra-home .benefit-bar span { color: #ffc9ad; }
+
+/* ---------- Hero ---------- */
+.ra-home .hero { background: #faf7f2; color: var(--ink); position: relative; overflow: hidden; }
+/* Brighter, more recognizable carrier photo on the right; strong light gradient kept behind the headline. */
+.ra-home .hero-photo { position: absolute; width: 100%; height: 100%; right: 0; top: 0; object-fit: cover; object-position: center 55%; opacity: .5; filter: saturate(1.05) brightness(1.08); }
+.ra-home .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #faf7f2 0%, #faf7f2 30%, #faf7f2e6 44%, #faf7f266 66%, #faf7f214 100%); }
+.ra-home .hero .wrap { position: relative; z-index: 1; padding-top: 60px; padding-bottom: 62px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 60px; align-items: center; }
+.ra-home .hero .eyebrow { color: #a7352c; letter-spacing: 1.5px; display: flex; align-items: center; gap: 10px; }
+.ra-home .hero .eyebrow::before { content: ""; width: 25px; height: 2px; background: var(--red); }
+.ra-home .hero-copy h1 { font-size: clamp(43px, 4.5vw, 62px); line-height: 1.1; letter-spacing: -2.8px; max-width: 620px; margin: 24px 0; font-weight: 800; }
+.ra-home .hero-copy h1 em { font-style: normal; color: var(--red); font-weight: 800; }
+.ra-home .hero p { max-width: 465px; color: #536372; font-size: 17px; margin: 24px 0 28px; }
+.ra-home .hero .text-link { border-color: #9aabae; }
+.ra-home .hero .micro { font-size: 10px; color: #536372; display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 0; }
+.ra-home .trip-types { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 22px; max-width: 480px; }
+.ra-home .trip-types span { border: 1px solid #d9dddb; border-radius: 25px; padding: 7px 12px; font-size: 10px; background: #ffffffa0; font-weight: 600; }
+
+/* ---------- Quote card (static preview of the approved 4-step form) ---------- */
+.ra-home .quote-card { background: #fff; color: var(--ink); padding: 30px; border-radius: 13px; border: 1px solid #e2e3e0; box-shadow: 0 18px 60px #283d5017; }
+.ra-home .quote-card .eyebrow { color: #a7352c; font-size: 9px; }
+.ra-home .quote-card .eyebrow::before { display: none; }
+.ra-home .quote-card h2 { font-size: 27px; letter-spacing: -.8px; margin: 13px 0 8px; font-weight: 800; }
+.ra-home .quote-card p { color: #536372; font-size: 12px; line-height: 1.6; margin: 0 0 18px; }
+.ra-home .quote-card label { font-size: 11px; font-weight: 600; display: block; }
+.ra-home .quote-card input, .ra-home .quote-card select {
+  width: 100%; padding: 13px 10px; border: 1px solid #c9d0d5; border-radius: 4px; margin-top: 7px; background: #fff; color: var(--ink);
+}
+.ra-home .progress { margin: 0 0 16px; }
+.ra-home .progress-label { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #62707b; margin-bottom: 8px; }
+.ra-home .progress-label b { color: var(--ink); }
+.ra-home .progress-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ra-home .progress-bar i { height: 4px; border-radius: 4px; background: #e4e7e9; }
+.ra-home .progress-bar i.done { background: var(--red); }
+.ra-home .route-fields { border: 1px solid #d5dbde; border-radius: 7px; padding: 0 14px; background: #fff; }
+.ra-home .route-fields .route-row { position: relative; padding-left: 22px; }
+.ra-home .route-fields .route-row::before { content: "○"; position: absolute; left: 0; top: 24px; color: var(--red); font-size: 19px; }
+.ra-home .route-fields .route-row + .route-row { border-top: 1px solid #e1e4e7; }
+.ra-home .route-fields .route-row > span { display: block; font-size: 10px; padding-top: 12px; color: #62707b; font-weight: 600; }
+.ra-home .route-fields .route-inputs { display: grid; grid-template-columns: 1fr 150px; gap: 10px; font-size: 11px; }
+.ra-home .route-fields select { text-overflow: ellipsis; }
+.ra-home .route-fields input, .ra-home .route-fields select { outline-offset: 0; }
+/* Keep the form fully visible below the shared sticky header when a CTA scrolls to it. */
+.ra-home #quick-quote { scroll-margin-top: 96px; }
+.ra-home .route-fields input, .ra-home .route-fields select { border: 0; margin: 0; padding: 13px 0; border-radius: 0; background: transparent; }
+.ra-home .route-fields select { border-left: 1px solid #e1e4e7; padding-left: 10px; }
+.ra-home .quote-card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+.ra-home .quote-card .pair + .pair { margin-top: 12px; }
+.ra-home .quote-card .pair select, .ra-home .quote-card .pair input { background: #f8f9f8; border-color: #d8dfe1; }
+.ra-home .quote-card .btn { width: 100%; margin-top: 19px; box-shadow: 0 5px 13px #c9362b26; }
+.ra-home .step-nav { display: flex; align-items: center; gap: 14px; }
+.ra-home .step-nav .back { background: none; border: 0; padding: 0; margin-top: 19px; font-size: 12px; font-weight: 700; color: var(--ink); border-bottom: 1px solid #9aabae; white-space: nowrap; }
+.ra-home .reassure { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 10px; color: #65717c; }
+.ra-home .reassure li::before { content: "✓ "; color: #376c60; font-weight: 800; }
+.ra-home .quote-card .mini-note { font-size: 10px; margin: 12px 0 0; line-height: 1.5; color: #697681; }
+.ra-home .quote-card .preview-msg { font-size: 11px; margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; background: #faf7f2; color: var(--ink); }
+.ra-home .quick-contact { font-size: 11px; margin-top: 16px; display: flex; justify-content: space-between; gap: 10px; color: #536372; }
+.ra-home .quick-contact a { font-weight: 800; color: var(--ink); }
+
+/* ---------- Proof / trust ---------- */
+.ra-home .proof { background: #fff; border-top: 1px solid #e2e7e9; border-bottom: 1px solid #e2e7e9; padding: 26px 0; }
+.ra-home .proof-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 26px; align-items: center; }
+.ra-home .proof-item { display: flex; gap: 14px; align-items: center; }
+.ra-home .proof-item + .proof-item { border-left: 1px solid #e0e5e6; padding-left: 26px; }
+.ra-home .proof-mark { font-size: 22px; line-height: 1; font-weight: 800; letter-spacing: -1px; color: #23475a; }
+.ra-home .proof-mark small { display: block; font-size: 8px; letter-spacing: 1px; margin-top: 6px; }
+.ra-home .proof-item strong { font-size: 11px; display: block; }
+.ra-home .proof-item p { font-size: 10px; margin: 4px 0; color: #5b6b76; line-height: 1.6; }
+.ra-home .proof-item a { font-size: 10px; font-weight: 800; color: #a7352c; }
+.ra-home .proof-icon { width: 40px; height: 44px; flex-shrink: 0; fill: none; stroke: #315768; stroke-width: 1.6; }
+.ra-home .trust { background: #fff; border-bottom: 1px solid #e8e6e0; }
+.ra-home .trust .wrap { display: flex; justify-content: space-between; gap: 20px; padding-top: 24px; padding-bottom: 24px; font-size: 13px; font-weight: 600; }
+.ra-home .trust span { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Tracking strip ---------- */
+.ra-home .track-strip { background: #eff4f4; padding: 32px 0; }
+.ra-home .track-inner { display: flex; justify-content: space-between; align-items: center; gap: 28px; }
+.ra-home .track-copy { display: flex; gap: 20px; align-items: center; }
+.ra-home .track-symbol { font-size: 30px; color: var(--red); }
+.ra-home .track-copy h3 { margin: 0 0 5px; font-size: 21px; }
+.ra-home .track-copy p { margin: 0; font-size: 13px; color: var(--muted); }
+.ra-home .track-inner .btn { white-space: nowrap; }
+
+/* ---------- Section heads / difference ---------- */
+.ra-home .section-head { display: flex; justify-content: space-between; align-items: end; gap: 36px; margin-bottom: 36px; }
+.ra-home .section-head h2 { max-width: 540px; margin-bottom: 0; }
+.ra-home .section-head p { max-width: 350px; font-size: 14px; color: var(--muted); margin-bottom: 0; }
+.ra-home .reasons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+.ra-home .reason { padding-top: 27px; border-top: 2px solid #e4e6e7; }
+.ra-home .num { font-size: 12px; color: var(--red); font-weight: 700; }
+.ra-home .reason h3 { font-size: 21px; margin: 22px 0 11px; font-weight: 800; }
+.ra-home .reason p { font-size: 14px; color: var(--muted); margin: 0; }
+
+/* ---------- Silver & Gold ---------- */
+.ra-home .plans-section { background: var(--cream); }
+.ra-home .center { text-align: center; }
+.ra-home .center p { max-width: 580px; margin: 0 auto; color: var(--muted); font-size: 15px; }
+.ra-home .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 36px auto 22px; max-width: 940px; }
+.ra-home .plan { background: #fff; border: 1px solid #dce0e3; border-radius: 12px; padding: 35px; position: relative; display: flex; flex-direction: column; box-shadow: 0 8px 20px #172b3d05; }
+.ra-home .plan.gold { background: #fffcf6; border-color: #c6a05e; box-shadow: 0 8px 25px #ab7d2220; }
+.ra-home .plan-tag { font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: #52606c; font-weight: 700; }
+.ra-home .gold .plan-tag { color: #8e6824; }
+.ra-home .plan h3 { font-size: 34px; margin: 13px 0 6px; }
+.ra-home .plan.gold h3 { color: #8b6527; }
+.ra-home .plan .subtitle { font-size: 16px; margin: 0 0 23px; font-weight: 600; }
+.ra-home .plan ul { list-style: none; margin: 0 0 28px; padding: 20px 0 0; border-top: 1px solid #e4e5e4; flex: 1; }
+.ra-home .plan li { font-size: 13px; line-height: 1.6; margin: 0 0 14px; padding-left: 23px; position: relative; }
+.ra-home .plan li::before { content: "✓"; color: var(--red); position: absolute; left: 0; }
+.ra-home .plan .btn { width: 100%; }
+.ra-home .plan small { font-size: 11px; line-height: 1.6; color: var(--muted); margin-top: 16px; display: block; }
+.ra-home .plan-note { font-size: 11px; text-align: center; color: var(--muted); max-width: 800px; margin: 22px auto 0; line-height: 1.7; }
+
+/* Authorization-hold explanation (new, beneath the cards; prototype visual language) */
+.ra-home .hold { max-width: 940px; margin: 0 auto; background: #fff; border: 1px solid #dce0e3; border-radius: 12px; padding: 30px 35px; box-shadow: 0 8px 20px #172b3d05; }
+.ra-home .hold-head { display: grid; grid-template-columns: .9fr 1.1fr; gap: 36px; align-items: start; }
+.ra-home .hold h3 { font-size: 24px; font-weight: 800; letter-spacing: -.8px; margin: 10px 0 0; }
+.ra-home .hold-head p { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.ra-home .hold-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 22px; }
+.ra-home .hold-steps div { border-top: 2px solid #e4e6e7; padding-top: 14px; }
+.ra-home .hold-steps div:last-child { border-top-color: var(--red); }
+.ra-home .hold-steps b { font-size: 11px; color: var(--red); font-weight: 700; }
+.ra-home .hold-steps strong { display: block; font-size: 15px; margin: 6px 0 2px; }
+.ra-home .hold-steps span { font-size: 13px; color: var(--muted); }
+.ra-home .hold-foot { font-size: 11px; color: var(--muted); margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #e4e5e4; }
+
+/* ---------- Services ---------- */
+.ra-home .service-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 60px; align-items: center; }
+.ra-home .service-img { width: 100%; height: 440px; object-fit: cover; border-radius: 12px; display: block; }
+.ra-home .service-options { margin-top: 25px; }
+.ra-home .service-option { display: block; padding: 18px 0; border-bottom: 1px solid #dce0e3; }
+.ra-home .service-option strong { font-size: 17px; display: flex; justify-content: space-between; }
+.ra-home .service-option p { margin: 7px 0 0; font-size: 13px; color: var(--muted); }
+
+/* ---------- Founder ---------- */
+.ra-home .founder { background: #eaf0f2; color: var(--ink); }
+.ra-home .founder-grid { display: grid; grid-template-columns: 310px 1fr; gap: 72px; align-items: center; }
+.ra-home .founder img { width: 100%; height: 330px; object-fit: cover; object-position: top; border-radius: 12px; display: block; }
+.ra-home .founder h2 { max-width: 620px; }
+.ra-home .founder p { color: #536372; font-size: 15px; max-width: 610px; }
+.ra-home .founder .eyebrow { color: #a7352c; }
+.ra-home .founder .motto { color: var(--ink); font-weight: 800; font-size: 17px; }
+.ra-home .signature { margin-top: 26px; border-left: 2px solid var(--red); padding-left: 17px; }
+.ra-home .signature strong { font-size: 16px; }
+.ra-home .signature span { display: block; margin-top: 6px; font-size: 12px; color: #536372; }
+
+/* ---------- From quote to keys ---------- */
+.ra-home .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px; margin-top: 38px; }
+.ra-home .steps article { border-top: 1px solid #dbe0e3; padding-top: 24px; }
+.ra-home .steps b { font-size: 12px; color: var(--red); }
+.ra-home .steps p { font-size: 14px; color: var(--muted); }
+
+/* ---------- FAQ ---------- */
+.ra-home .faq { display: grid; grid-template-columns: .8fr 1.2fr; gap: 70px; }
+.ra-home .faq p { font-size: 14px; color: var(--muted); }
+.ra-home details { padding: 22px 0; border-bottom: 1px solid #d8dde1; }
+.ra-home summary { font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 24px; }
+.ra-home summary::-webkit-details-marker { display: none; }
+.ra-home summary::after { content: "+"; font-size: 22px; color: var(--red); font-weight: 400; }
+.ra-home details[open] summary::after { content: "−"; }
+.ra-home details p { margin-bottom: 0; }
+
+/* ---------- Closing CTA ---------- */
+.ra-home .cta { background: #f9eee5; text-align: center; }
+.ra-home .cta h2 { font-size: 44px; }
+.ra-home .cta p { font-size: 15px; color: #5e666d; margin-bottom: 26px; }
+.ra-home .cta .actions { justify-content: center; }
+
+/* ---------- Google reviews (static snapshot) ---------- */
+.ra-home .reviews { background: var(--cream); border-bottom: 1px solid #e8e6e0; padding: 46px 0; }
+.ra-home .reviews-grid { display: grid; grid-template-columns: .75fr 2.25fr; gap: 40px; align-items: center; }
+.ra-home .reviews-title { font-size: 26px; letter-spacing: -.8px; margin: 10px 0 12px; }
+.ra-home .rating { display: flex; align-items: baseline; gap: 10px; }
+.ra-home .rating strong { font-size: 40px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; }
+.ra-home .stars { color: #d6a23c; letter-spacing: 2px; font-size: 15px; }
+.ra-home .rating-count { font-size: 13px; color: var(--muted); margin: 4px 0 14px; }
+.ra-home .rating-count strong { font-size: 30px; font-weight: 800; letter-spacing: -1px; color: var(--ink); margin-right: 4px; }
+.ra-home .rating .stars { font-size: 17px; }
+.ra-home .reviews .text-link { font-size: 12px; font-weight: 700; }
+.ra-home .snapshot-note { font-size: 10px; color: #7a8590; margin: 14px 0 0; }
+.ra-home .review-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.ra-home .review { margin: 0; background: #fff; border: 1px solid #e2e3e0; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; box-shadow: 0 8px 20px #172b3d05; }
+.ra-home .review-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ra-home .review .stars { font-size: 13px; }
+.ra-home .excerpt-tag { font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #62707b; border: 1px solid #d9dddb; border-radius: 20px; padding: 3px 8px; }
+.ra-home .review blockquote { margin: 14px 0 18px; font-size: 15px; font-weight: 600; line-height: 1.5; flex: 1; }
+.ra-home .review figcaption strong { display: block; font-size: 13px; }
+.ra-home .review figcaption span { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* ---------- Form validation & submission states ---------- */
+.ra-home .quote-card [aria-invalid="true"] { border-color: #b3261e !important; background: #fff8f7 !important; }
+.ra-home .route-fields [aria-invalid="true"] { box-shadow: inset 0 -2px 0 #b3261e; }
+.ra-home .field-error { font-size: 11px !important; color: #b3261e !important; margin: 5px 0 0 !important; font-weight: 600; line-height: 1.4 !important; }
+.ra-home .error-summary { font-size: 11px; color: #8c1d18; background: #fff4f2; border: 1px solid #f0c7c2; border-radius: 7px; padding: 10px 12px; margin-bottom: 12px; font-weight: 600; }
+.ra-home .error-summary ul { margin: 6px 0 0; padding-left: 16px; list-style: disc; font-weight: 500; }
+.ra-home .submit-error { font-size: 12px !important; color: #8c1d18 !important; background: #fff4f2; border: 1px solid #f0c7c2; border-radius: 7px; padding: 10px 12px; margin: 12px 0 0 !important; }
+.ra-home .quote-card .btn:disabled { opacity: .7; cursor: progress; transform: none; }
+.ra-home .step-nav .back:disabled { opacity: .5; }
+/* When validation moves focus to a field, keep it clear of the sticky header. */
+.ra-home .quote-card input, .ra-home .quote-card select, .ra-home .quote-card button { scroll-margin-top: 110px; scroll-margin-bottom: 40px; }
+
+/* Released VehicleSelector inside the card: two columns (year + make), model full width. */
+.ra-home .vs .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+.ra-home .vs .grid > div:nth-child(3) { grid-column: 1 / -1; }
+.ra-home .vs input, .ra-home .vs select { margin-top: 0; height: 45px; font-size: 12px; background: #f8f9f8; border-color: #d8dfe1; }
+.ra-home .vs p { font-size: 10px; margin: 8px 0 10px; line-height: 1.5; }
+
+/* ---------- Mobile sticky actions ---------- */
+.ra-home .mobile-cta { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .ra-home .btn { transition: none; } }
+
+@media (max-width: 1000px) {
+  .ra-home .hero .wrap { gap: 28px; grid-template-columns: 1fr 1fr; }
+  .ra-home .hero-copy h1 { font-size: 48px; }
+  .ra-home .quote-card { padding: 23px; }
+}
+
+@media (max-width: 900px) {
+  .ra-home .hero .wrap { gap: 30px; }
+  .ra-home .reviews-grid { grid-template-columns: 1fr; gap: 24px; }
+  .ra-home .trust .wrap { flex-wrap: wrap; justify-content: center; }
+  .ra-home .service-grid { gap: 30px; }
+  .ra-home .founder-grid { grid-template-columns: 240px 1fr; gap: 35px; }
+  .ra-home .faq { gap: 35px; }
+  .ra-home .proof-grid { gap: 15px; }
+  .ra-home .proof-item + .proof-item { padding-left: 15px; }
+  .ra-home .proof-item { gap: 9px; }
+  .ra-home .proof-mark { font-size: 18px; }
+  .ra-home .proof-icon { width: 30px; }
+  .ra-home .hold-head { grid-template-columns: 1fr; gap: 6px; }
+}
+
+@media (max-width: 700px) {
+  .ra-home h2 { letter-spacing: -1.2px; }
+  .ra-home .benefit-bar { font-size: 9px; padding: 9px 14px; }
+  .ra-home .hero .wrap { grid-template-columns: 1fr; gap: 27px; padding-top: 34px; padding-bottom: 32px; }
+  .ra-home .hero-copy h1 { font-size: 42px; letter-spacing: -1.8px; margin: 16px 0; max-width: 450px; }
+  .ra-home .hero-copy p { font-size: 14px; margin: 15px 0 20px; }
+  .ra-home .hero-copy .actions, .ra-home .hero-copy .micro { display: none; }
+  .ra-home .hero .eyebrow { font-size: 9px; }
+  .ra-home .hero-photo { opacity: .32; object-position: 70% 55%; }
+  .ra-home .hero::after { background: linear-gradient(180deg, #faf7f2f0 0%, #faf7f2e0 45%, #faf7f2a6 100%); }
+  .ra-home .trip-types { margin-top: 16px; gap: 6px; }
+  .ra-home .trip-types span { font-size: 9px; padding: 6px 10px; }
+  .ra-home .quote-card { padding: 23px; }
+  .ra-home .quote-card h2 { font-size: 26px; }
+  .ra-home .quote-card .eyebrow { font-size: 8px; }
+  .ra-home .quote-card p { font-size: 13px; }
+  .ra-home .quote-card .pair { gap: 10px; }
+  .ra-home .quote-card .pair label { font-size: 10px; }
+  .ra-home .quote-card input, .ra-home .quote-card select { font-size: 14px; min-height: 45px; }
+  .ra-home .track-inner { display: block; }
+  .ra-home .track-inner .btn { width: 100%; margin-top: 22px; }
+  .ra-home .track-copy { gap: 16px; }
+  .ra-home .track-copy h3 { font-size: 20px; }
+  .ra-home .proof { padding: 24px 0; }
+  .ra-home .proof-grid { grid-template-columns: 1fr; }
+  .ra-home .proof-item { gap: 18px; }
+  .ra-home .proof-item + .proof-item { border-left: 0; border-top: 1px solid #e0e5e6; padding: 18px 0 0; }
+  .ra-home .proof-item strong { font-size: 12px; }
+  .ra-home .proof-item p, .ra-home .proof-item a { font-size: 11px; }
+  .ra-home .proof-mark { width: 75px; font-size: 24px; }
+  .ra-home .proof-icon { width: 56px; margin: 0 9px; }
+  .ra-home .plan { padding: 26px; }
+  .ra-home .cta h2 { font-size: 32px; }
+  .ra-home .trust .wrap { font-size: 10px; }
+  .ra-home .hold { padding: 24px; }
+  .ra-home .hold-steps { grid-template-columns: 1fr; gap: 14px; }
+  .ra-home .reviews { padding: 36px 0; }
+  .ra-home .reviews-grid { grid-template-columns: 1fr; gap: 22px; }
+  .ra-home .review-cards { grid-template-columns: 1fr; gap: 12px; }
+  .ra-home .review { padding: 18px; }
+  .ra-home .review blockquote { font-size: 14px; margin: 10px 0 12px; }
+}
+
+@media (max-width: 600px) {
+  .ra-home .wrap { padding: 0 22px; }
+  .ra-home .section { padding: 58px 0; }
+  .ra-home .section-head { display: block; }
+  .ra-home .section-head p { margin-top: 20px; }
+  .ra-home .reasons, .ra-home .plans, .ra-home .service-grid, .ra-home .founder-grid, .ra-home .steps, .ra-home .faq { grid-template-columns: 1fr; }
+  .ra-home .reason { padding-top: 20px; }
+  .ra-home .reason h3 { margin-top: 14px; }
+  .ra-home .plans { gap: 18px; }
+  .ra-home .service-img { height: 300px; }
+  .ra-home .founder-grid { gap: 28px; }
+  .ra-home .founder img { width: 180px; height: 200px; }
+  .ra-home .steps { gap: 15px; }
+  .ra-home .faq { gap: 10px; }
+  .ra-home .trust .wrap { display: grid; grid-template-columns: 1fr 1fr; padding-top: 20px; padding-bottom: 20px; gap: 18px 8px; font-size: 10px; }
+  .ra-home .route-fields .route-inputs { grid-template-columns: 1fr 132px; }
+  .ra-home .reassure { grid-template-columns: 1fr; }
+  .ra-home .mobile-cta { display: flex; position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 18px; background: #fff; z-index: 15; border-top: 1px solid #ddd; gap: 10px; }
+  .ra-home .mobile-cta .btn { flex: 1; padding: 13px 8px; font-size: 12px; }
+  .ra-home .mobile-cta .track-mobile { flex: .7; }
+  /* Hidden whenever the hero form is on screen, so it can never cover fields, errors or buttons. */
+  .ra-home .mobile-cta.is-hidden { display: none; }
+  /* Room for the sticky bar below the shared footer (body padding only; footer styling unchanged). */
+  body:has(.ra-home) { padding-bottom: 74px; }
+}
