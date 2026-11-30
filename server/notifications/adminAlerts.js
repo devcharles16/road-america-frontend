@@ -217,7 +217,7 @@ export async function sendQuoteConfirmationEmail(payload) {
           </p>
 
           <p style="font-size:14px;margin:0 0 18px;">
-            We’ve received your details and a transport specialist will review your route and send a tailored quote shortly.
+            We’ve received your details. Your personalized quote will arrive by email, typically within minutes. Some requests need a little more time for our team to review.
           </p>
 
           <div style="margin:18px 0;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">

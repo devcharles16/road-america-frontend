@@ -2,6 +2,7 @@ import express from 'express';
 import supabase from '../supabaseClient.js';
 import { generateBookingUrls } from '../utils/bookingLinks.js';
 import { getStripeClient, isAmbiguousStripeError } from '../utils/stripeClient.js';
+import { checkCaptureReadiness, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 import { beginCapture, getLatestAuthorization, markCaptured, markCaptureFailed, markCaptureUncertain } from '../utils/paymentAuthorizations.js';
 import { finalizeCaptureOutcome, resolveTicketId, getLatestTrackingStatusFromHubspot } from '../utils/hubspotTickets.js';
 import { ALLOWED_STATUSES } from './shipmentsRouter.js';
@@ -153,6 +154,8 @@ const RESULT_MESSAGES = {
   capture_uncertain:
     'A previous capture attempt for this booking has an uncertain outcome and requires manual review in Stripe before any further action.',
   no_active_authorization: 'No active authorization is available to capture for this reference.',
+  assignment_not_confirmed:
+    'Capture refused: the carrier assignment is not confirmed. Nothing was charged and the authorization is unchanged.',
 };
 
 // 'captured' and 'already_captured' are not errors — the money is
@@ -166,7 +169,20 @@ const RESULT_HTTP_STATUS = {
   capture_failed: 409,
   capture_uncertain: 409,
   no_active_authorization: 409,
+  assignment_not_confirmed: 409,
 };
+
+// After a certain capture failure: if Stripe confirms the hold itself was canceled or expired
+// (e.g. a cancellation won a race with this capture), make the booking renewable again and set
+// HubSpot to "Not Authorized". Best effort; never throws.
+async function releaseIfHoldCanceled(stripe, paymentIntentId, referenceId) {
+  try {
+    const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+    if (pi?.status === 'canceled') await releaseBookingAfterAuthorizationLoss(referenceId);
+  } catch (err) {
+    console.error(`Could not confirm hold status for ${referenceId} after a failed capture:`, err);
+  }
+}
 
 function captureResponse(res, result, extra = {}) {
   return res.status(RESULT_HTTP_STATUS[result] || 500).json({ result, message: RESULT_MESSAGES[result], ...extra });
@@ -204,6 +220,18 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
   }
 
   try {
+    // Payment is captured only after a Confirmed Carrier Assignment. Checked only when there is
+    // an authorized hold to capture, so "already captured" / "in progress" answers are unchanged.
+    // Refusing here touches neither Stripe nor the authorization.
+    const latestBefore = await getLatestAuthorization(referenceId);
+    if (latestBefore?.status === 'authorized') {
+      const readiness = await checkCaptureReadiness(referenceId);
+      if (!readiness.ready) {
+        await finalizeCaptureOutcome(referenceId, { ticketId, result: 'assignment_not_confirmed', error: readiness.reason });
+        return captureResponse(res, 'assignment_not_confirmed', { detail: readiness.reason });
+      }
+    }
+
     const claimed = await beginCapture(referenceId);
     if (!claimed) {
       const latest = await getLatestAuthorization(referenceId);
@@ -241,6 +269,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
         // expired or was canceled) — no ambiguity, no need to check again.
         const reason = captureErr.message || 'Stripe rejected the capture request.';
         await markCaptureFailed(claimed.id, reason);
+        await releaseIfHoldCanceled(stripe, claimed.stripe_payment_intent_id, referenceId);
         await finalizeCaptureOutcome(referenceId, { ticketId, result: 'capture_failed', error: reason });
         return captureResponse(res, 'capture_failed', { detail: reason });
       }
@@ -272,6 +301,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
       // of this one.
       const reason = `Capture attempt was ambiguous (${captureErr.message}); retrieve confirmed it was not captured (PaymentIntent status "${resolved.status}").`;
       await markCaptureFailed(claimed.id, reason);
+      if (resolved.status === 'canceled') await releaseBookingAfterAuthorizationLoss(referenceId);
       await finalizeCaptureOutcome(referenceId, { ticketId, result: 'capture_failed', error: 'Capture did not go through. Contact support before retrying.' });
       return captureResponse(res, 'capture_failed', { detail: reason });
     }

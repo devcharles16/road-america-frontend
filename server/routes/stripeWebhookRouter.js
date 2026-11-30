@@ -9,7 +9,6 @@
 import express from 'express';
 import supabase from '../supabaseClient.js';
 import { getStripeClient, getStripeEnvironment } from '../utils/stripeClient.js';
-import { computeAuthorizationAmountCents } from '../utils/packagePricing.js';
 import {
   markAuthorized,
   markAmountMismatch,
@@ -24,6 +23,7 @@ import {
   unlockBookingDetailsAfterAuthorizationLoss,
 } from '../utils/bookingDetails.js';
 import { syncCardHoldStatusToHubspot } from '../utils/hubspotTickets.js';
+import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 
 const router = express.Router();
 
@@ -33,6 +33,8 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 // data, independent of whatever was stored when the session was created —
 // catches the case where pricing or the selected package changed in the
 // time between session creation and the customer completing payment.
+// When the booking is renewing an expired authorization, the expected amount
+// is the accepted one (resolveAuthorizationTerms), the same rule checkout uses.
 async function getCurrentExpectedAmountCents(referenceId) {
   const { data: quoteRow, error: quoteErr } = await supabase
     .from('quotes')
@@ -51,7 +53,8 @@ async function getCurrentExpectedAmountCents(referenceId) {
   if (!selection) return null;
 
   const quote = { silverFee: quoteRow.silver_paid_to_ra, goldTotal: quoteRow.gold_total_price };
-  return computeAuthorizationAmountCents(quote, selection.package);
+  const { amountCents } = await resolveAuthorizationTerms(referenceId, selection.package, quote);
+  return amountCents;
 }
 
 router.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
@@ -292,6 +295,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
               console.error(`payment_intent.canceled for ${paymentIntent.id} has no metadata.reference_id — cannot unlock booking_details.`);
             }
           }
+        } else if (existing.status === 'capture_failed') {
+          // Cancel/capture race: the capture attempt already failed against this
+          // canceled PaymentIntent. Nothing was charged; make the booking renewable
+          // again and show "Not Authorized" in HubSpot (no-op if already done or if
+          // another authorization is active).
+          await releaseBookingAfterAuthorizationLoss(paymentIntent.metadata?.reference_id);
         } else if (existing.status === 'pending') {
           await applyTerminalStatus(existing.id, 'pending', {
             status: 'failed',
