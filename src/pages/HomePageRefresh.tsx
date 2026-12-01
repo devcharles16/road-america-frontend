@@ -145,7 +145,7 @@ export default function HomePageRefresh() {
         <div className="wrap">
           <span><i className="tick">✓</i> Self-service quotes, booking &amp; tracking</span>
           <span><i className="tick">✓</i> No payment collected until dispatch</span>
-          <span><i className="tick">✓</i> Secure Stripe payments</span>
+          <span><i className="tick">✓</i> Secure online payments</span>
           <span><i className="tick">✓</i> Personal help during office hours</span>
         </div>
       </div>
