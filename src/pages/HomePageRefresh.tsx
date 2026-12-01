@@ -331,6 +331,25 @@ export default function HomePageRefresh() {
         </div>
       </section>
 
+      <section className="section first-time" aria-labelledby="firstTimeTitle">
+        <div className="wrap">
+          <div className="section-head">
+            <div>
+              <div className="eyebrow">NEW TO CAR SHIPPING?</div>
+              <h2 id="firstTimeTitle">Shipping a car for the first time?</h2>
+            </div>
+            <Link className="text-link" to="/first-car-shipment">Read: Your First Car Shipment, Explained ↗</Link>
+          </div>
+          <ol className="first-steps">
+            <li><b>1</b><span><strong>Request an instant quote.</strong> No credit card needed; it usually arrives by email within minutes.</span></li>
+            <li><b>2</b><span><strong>Choose Gold or Silver.</strong> Gold is one all-inclusive payment. With Silver, you pay part to us and the rest to the carrier at delivery.</span></li>
+            <li><b>3</b><span><strong>Book and authorize payment.</strong> Your bank places a hold. A hold is not a charge.</span></li>
+            <li><b>4</b><span><strong>We arrange your carrier.</strong> Your card is charged only after a carrier accepts and we confirm the assignment.</span></li>
+            <li><b>5</b><span><strong>Prepare, inspect, track.</strong> Get your vehicle ready, inspect it with the driver at pickup, track the move, and inspect it again at delivery.</span></li>
+          </ol>
+        </div>
+      </section>
+
       <section className="section plans-section">
         <div className="wrap faq">
           <div>

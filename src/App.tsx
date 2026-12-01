@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import HomePageRefresh from "./pages/HomePageRefresh";
+import FirstCarShipmentPage from "./pages/FirstCarShipmentPage";
 import QuotePage from "./pages/QuotePage";
 import QuotePageAB from "./pages/QuotePageAB";
 import TrackingPage from "./pages/TrackingPage";
@@ -47,6 +48,7 @@ function App() {
         <Route element={<MainLayout />}>
           {/* Public */}
           <Route path="/" element={<HomePageRefresh />} />
+          <Route path="/first-car-shipment" element={<FirstCarShipmentPage />} />
           <Route path="/quote" element={<QuotePage />} />
           <Route path="/quote-ab" element={<QuotePageAB />} />
           <Route path="/track" element={<TrackingPage />} />

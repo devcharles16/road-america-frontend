@@ -260,10 +260,40 @@
 .ra-home .vs input, .ra-home .vs select { margin-top: 0; height: 45px; font-size: 12px; background: #f8f9f8; border-color: #d8dfe1; }
 .ra-home .vs p { font-size: 10px; margin: 8px 0 10px; line-height: 1.5; }
 
+/* ---------- First-time shippers (homepage) ---------- */
+.ra-home .first-time { background: #eff4f4; }
+.ra-home .first-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; }
+.ra-home .first-steps li { background: #fff; border: 1px solid #e2e3e0; border-radius: 12px; padding: 18px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.ra-home .first-steps b { display: block; font-size: 12px; color: var(--red); margin-bottom: 8px; }
+.ra-home .first-steps strong { display: block; color: var(--ink); font-size: 14px; margin-bottom: 4px; }
+
+/* ---------- Beginner's guide page ---------- */
+.ra-home .guide .wrap { max-width: 820px; }
+.ra-home .guide-title { font-size: clamp(32px, 4vw, 46px); font-weight: 800; letter-spacing: -1.6px; line-height: 1.1; margin: 14px 0 16px; }
+.ra-home .guide-intro { font-size: 17px; color: #536372; margin: 0 0 30px; }
+.ra-home .guide-steps { list-style: none; margin: 0; padding: 0; }
+.ra-home .guide-steps > li { border-top: 1px solid #dbe0e3; padding: 24px 0 8px; }
+.ra-home .guide-steps h2 { font-size: 22px; letter-spacing: -.6px; margin: 0 0 8px; }
+.ra-home .guide-steps p, .ra-home .guide-steps li li { font-size: 15px; color: #45535f; }
+.ra-home .guide-steps ul { margin: 6px 0 12px; padding-left: 20px; list-style: disc; }
+.ra-home .guide-steps li li { margin: 6px 0; line-height: 1.6; }
+.ra-home .guide-steps a, .ra-home .guide-contact a:not(.btn) { color: #a7352c; text-decoration: underline; }
+.ra-home .guide-contact { margin-top: 30px; background: var(--cream); border-radius: 12px; padding: 26px; }
+.ra-home .guide-contact h2 { font-size: 24px; letter-spacing: -.6px; margin: 0 0 6px; }
+
 /* ---------- Mobile sticky actions ---------- */
 .ra-home .mobile-cta { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .ra-home .btn { transition: none; } }
+
+@media (max-width: 1000px) {
+  .ra-home .first-steps { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .ra-home .first-steps { grid-template-columns: 1fr; }
+  .ra-home .guide-steps h2 { font-size: 19px; }
+}
 
 @media (max-width: 1000px) {
   .ra-home .hero .wrap { gap: 28px; grid-template-columns: 1fr 1fr; }
