@@ -1,154 +1,121 @@
 // src/pages/AboutPage.tsx
+//
+// About page, matching the live homepage's operations, wording and styling
+// (homepageRefresh.css, scoped to .ra-home).
 import { Link } from "react-router-dom";
 import SEO from "../components/SEO";
+import founderImg from "../assets/homepage/founder.webp";
+import "./homepageRefresh.css";
+
+const PHONE_HREF = "tel:+17546005772";
+const PHONE_LABEL = "(754) 600-5772";
 
 const AboutPage = () => {
   return (
-    <main className="bg-brand-dark text-text-primary min-h-screen">
+    <div className="ra-home">
       <SEO
         title="About Us"
-        description="Learn about Road America Auto Transport's mission to provide reliable, transparent vehicle shipping services nationwide."
+        description="Road America Auto Transport is an FMCSA-authorized auto transport broker operated by A&D Charles Trading Company LLC. Instant quotes, secure self-service booking, and shipment tracking."
         canonical="/about"
       />
-      {/* Hero */}
-      <section className="relative min-h-[30vh] flex items-center border-b border-[#172B3D]/5 overflow-hidden">
-        {/* Background Image */}
-        <div className="absolute inset-0 z-0">
-          <img
-            src="https://yjkxjnzfzrrvaftqqxbt.supabase.co/storage/v1/object/public/public-site/blog/opentransport.jpg"
-            alt="Auto Transport on the road"
-            className="h-full w-full object-cover opacity-50"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background-warm via-background-warm/80 to-transparent" />
-          <div className="absolute inset-0 bg-background-warm/80" />
-        </div>
 
-        <div className="relative z-10 mx-auto max-w-6xl px-4 py-8 w-full">
-          <p className="text-[10px] uppercase tracking-[0.25em] text-brand-redSoft font-bold">
-            About Us
+      <section className="section guide">
+        <div className="wrap">
+          <div className="eyebrow">ABOUT US</div>
+          <h1 className="guide-title">About Road America Auto Transport</h1>
+          <p className="guide-intro">
+            Road America Auto Transport is an auto transport broker operated by A&amp;D Charles Trading Company LLC.
+            We arrange your vehicle’s transportation with a carrier and stay involved from your first quote to delivery.
+            We’re an FMCSA-authorized broker: MC-1320367 · USDOT 3735540.
           </p>
-          <h1 className="mt-1 font-display text-2xl md:text-3xl font-semibold text-text-primary drop-shadow-sm">
-            Road America Auto Transport
-          </h1>
-          <p className="mt-2 max-w-xl text-xs md:text-sm text-text-primary leading-relaxed font-light drop-shadow-sm">
-            We help dealerships, relocators, and everyday drivers move their
-            vehicles with confidence. From first quote to final delivery,
-            we treat every transport like it&apos;s our own.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              to="/quote"
-              className="rounded-full bg-brand-red px-5 py-2 text-[11px] font-semibold text-white shadow-soft-card hover:bg-brand-redSoft transition-all transform hover:-translate-y-0.5"
-            >
-              Get a Transport Quote
-            </Link>
-            <Link
-              to="/track"
-              className="rounded-full border border-[#172B3D]/30 backdrop-blur-sm bg-[#172B3D]/5 px-5 py-2 text-[11px] font-semibold text-text-primary hover:bg-[#172B3D]/10 hover:border-[#172B3D] transition-all transform hover:-translate-y-0.5"
-            >
-              Track a Shipment
-            </Link>
-          </div>
         </div>
       </section>
 
-      {/* About Content */}
-      <section className="border-b border-[#172B3D]/5 bg-white/40">
-        <div className="mx-auto max-w-4xl px-4 py-16">
-          <div className="space-y-12">
-            <div>
-              <h2 className="font-display text-2xl md:text-3xl font-semibold text-text-primary">
-                About Road America Auto Transport
-              </h2>
-              <div className="mt-6 space-y-6 text-sm md:text-base text-text-primary leading-relaxed">
-                <p>
-                  Road America Auto Transport exists for people who want honest answers, fair pricing, and real support when shipping a vehicle.
-                </p>
-                <p>
-                  Too many auto transport companies rely on pressure tactics, vague quotes, and disappear once payment is made. We built Road America to do the opposite—by putting transparency, accountability, and customer experience first.
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-display text-xl font-semibold text-text-primary">
-                Rooted in the Automotive World
-              </h3>
-              <p className="mt-4 text-sm md:text-base text-text-primary leading-relaxed">
-                Road America was founded by an ASE-Certified Master Technician with more than 25 years in the automotive industry, including leadership roles within some of the world’s largest fleet management organizations.
-                <br /><br />
-                <span className="font-semibold text-text-primary">That experience matters.</span> It means we understand vehicles beyond paperwork—how they’re handled, how damage happens, and how shipments should be managed properly. We don’t just move cars; we protect them.
-              </p>
-            </div>
-
-            <div>
-              <h3 className="font-display text-xl font-semibold text-text-primary">
-                What Makes Us Different
-              </h3>
-              <ul className="mt-6 space-y-4">
-                {[
-                  "Clear, explained pricing — no bait-and-switch",
-                  "Licensed & bonded brokerage",
-                  "Vetted, insured carriers",
-                  "No spam, no lead reselling",
-                  "Real people who stay involved from pickup to delivery"
-                ].map((item, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm md:text-base text-text-primary">
-                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-brand-red flex-shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-display text-xl font-semibold text-text-primary">
-                Customer Experience Comes First
-              </h3>
-              <p className="mt-4 text-sm md:text-base text-text-primary leading-relaxed">
-                Every shipment is different. We take the time to explain your options, set realistic expectations, and communicate throughout the process. You’ll work with people who know your shipment—not scripts.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="bg-cta-bg">
-        <div className="mx-auto max-w-6xl px-4 py-12 md:py-14 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <section className="section founder">
+        <div className="wrap founder-grid">
+          <img src={founderImg} alt="Amilcar Charles, founder of Road America Auto Transport" loading="lazy" />
           <div>
-            <h2 className="font-display text-xl md:text-2xl font-semibold">
-              Ready to Get Started?
-            </h2>
-            <p className="mt-2 text-sm text-text-primary max-w-xl">
-              If you value integrity, expertise, and a customer-first approach, we’re here to help.
+            <div className="eyebrow">ROOTED IN THE AUTOMOTIVE WORLD</div>
+            <h2>Fleet experience.<br />Personal attention.</h2>
+            <p>
+              Road America was founded by Amilcar Charles, an ASE-Certified Master Technician with more than 25 years in
+              the automotive industry, including leadership roles within some of the world’s largest fleet management
+              organizations.
             </p>
-            <p className="mt-8 text-sm font-semibold italic text-brand-red/90">
-              Road America Auto Transport — shipping vehicles the right way.
+            <p>
+              That experience shapes how we work. We understand vehicles beyond the paperwork, and we built Road America
+              to give customers more control, greater transparency, and peace of mind.
             </p>
+            <p className="motto">Trust is earned, not sold.</p>
+            <div className="signature"><strong>Amilcar Charles</strong><span>Founder · Road America Auto Transport</span></div>
           </div>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/quote"
-                className="rounded-full bg-brand-red px-6 py-3 text-xs md:text-sm font-semibold text-white shadow-soft-card hover:bg-brand-redSoft"
-              >
-                Get a Quote
-              </Link>
+        </div>
+      </section>
 
-              <Link
-                to="/login"
-                className="rounded-full border border-[#172B3D]/30 px-6 py-3 text-xs md:text-sm font-semibold text-text-primary hover:border-brand-redSoft"
-              >
-                Login
-              </Link>
+      <section className="section guide">
+        <div className="wrap">
+          <div className="eyebrow">HOW WE WORK</div>
+          <ol className="guide-steps">
+            <li>
+              <h2>Instant quotes</h2>
+              <p>
+                Request a quote online with no credit card needed. Your personalized quote usually arrives by email within
+                minutes.
+              </p>
+            </li>
+            <li>
+              <h2>Gold or Silver: you choose how to pay</h2>
+              <ul>
+                <li>
+                  <strong>Gold:</strong> one all-inclusive payment to Road America. We pay the carrier, so there’s no
+                  separate payment at delivery.
+                </li>
+                <li>
+                  <strong>Silver:</strong> you pay Road America’s portion online, and you pay the separate carrier balance
+                  directly to the carrier at delivery.
+                </li>
+              </ul>
+            </li>
+            <li>
+              <h2>Secure self-service booking</h2>
+              <p>
+                Book online with secure online payments. Authorizing payment at booking places a hold.{" "}
+                <strong>A hold is not a charge.</strong> We charge your card only after a carrier accepts your shipment and
+                we confirm the assignment.
+              </p>
+            </li>
+            <li>
+              <h2>Shipment tracking</h2>
+              <p>
+                Check your shipment’s status any time on our <Link to="/track">tracking page</Link> with your reference ID
+                and email.
+              </p>
+            </li>
+            <li>
+              <h2>Our commitments to you</h2>
+              <ul>
+                <li>We never sell your information.</li>
+                <li>We never spam.</li>
+                <li>We never collect card information over the phone.</li>
+              </ul>
+            </li>
+          </ol>
 
-
+          <div className="guide-contact">
+            <h2>Prefer to talk to someone?</h2>
+            <p>
+              Call <a href={PHONE_HREF}>{PHONE_LABEL}</a> or{" "}
+              <a href="https://wa.me/17546005772" target="_blank" rel="noopener noreferrer">message us on WhatsApp</a>,
+              Monday–Friday, 9:00 AM–4:30 PM ET.
+            </p>
+            <div className="actions">
+              <Link className="btn" to="/quote">Get my transport quote ↗</Link>
+              <Link className="text-link" to="/track">Track a shipment ↗</Link>
             </div>
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 };
 

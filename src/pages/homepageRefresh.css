@@ -66,6 +66,11 @@
 .ra-home .hero .micro { font-size: 10px; color: #536372; display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 0; }
 .ra-home .trip-types { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 22px; max-width: 480px; }
 .ra-home .trip-types span { border: 1px solid #d9dddb; border-radius: 25px; padding: 7px 12px; font-size: 10px; background: #ffffffa0; font-weight: 600; }
+/* /quote page: same hero layout and form as the homepage */
+.ra-home .quote-points { list-style: none; padding: 0; margin: 0 0 26px; max-width: 480px; display: grid; gap: 12px; }
+.ra-home .quote-points li { font-size: 14px; line-height: 1.55; color: #536372; padding-left: 22px; position: relative; }
+.ra-home .quote-points li::before { content: "✓"; position: absolute; left: 0; color: var(--red); font-weight: 700; }
+.ra-home .quote-points strong { color: var(--ink); }
 
 /* ---------- Quote card (static preview of the approved 4-step form) ---------- */
 .ra-home .quote-card { background: #fff; color: var(--ink); padding: 30px; border-radius: 13px; border: 1px solid #e2e3e0; box-shadow: 0 18px 60px #283d5017; }
@@ -179,9 +184,9 @@
 .ra-home .service-img { width: 100%; height: 440px; object-fit: cover; border-radius: 12px; display: block; }
 /* Photo attribution (CC BY-SA 4.0 credit for transport.webp). */
 .ra-home .service-figure { margin: 0; }
-.ra-home .photo-credit { display: block; font-size: 10px; line-height: 1.4; color: #5c6a76; margin-top: 8px; }
-.ra-home .photo-credit a { text-decoration: underline; }
-.ra-home .hero .hero-credit { position: absolute; right: 14px; bottom: 8px; z-index: 2; margin: 0; padding: 2px 6px; border-radius: 4px; background: #ffffffcc; }
+.ra-home .photo-credits { border-top: 1px solid #e3e8ea; padding: 18px 0; }
+.ra-home .photo-credits p { margin: 0; font-size: 12px; line-height: 1.55; color: #5c6a76; }
+.ra-home .photo-credits a { text-decoration: underline; }
 .ra-home .service-options { margin-top: 25px; }
 .ra-home .service-option { display: block; padding: 18px 0; border-bottom: 1px solid #dce0e3; }
 .ra-home .service-option strong { font-size: 17px; display: flex; justify-content: space-between; }
