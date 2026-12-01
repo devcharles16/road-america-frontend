@@ -48,7 +48,7 @@ const Header = () => {
     <header className="bg-header/95 backdrop-blur-md border-b border-[#172B3D]/10 sticky top-0 z-50">
       <div className="mx-auto max-w-7xl px-4 py-4 flex items-center justify-between">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-3">
+        <Link to="/" className="flex shrink-0 items-center gap-3">
           <img
             src="/logo.png"
             alt="Road America Auto Transport"
@@ -60,7 +60,7 @@ const Header = () => {
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-8 text-sm text-text-primary">
+        <nav className="hidden xl:flex items-center gap-6 text-sm text-text-primary">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -109,11 +109,11 @@ const Header = () => {
           ) : (
             <>
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2 text-text-primary">
+                <div className="flex items-center gap-2 text-text-primary" title={displayName}>
                   <div className="h-8 w-8 rounded-full bg-brand-red/20 flex items-center justify-center text-brand-redSoft border border-brand-red/30">
                     <User className="w-4 h-4" />
                   </div>
-                  <span className="text-sm font-medium hidden sm:inline-block">
+                  <span className="sr-only">
                     {displayName}
                   </span>
                 </div>
@@ -133,7 +133,7 @@ const Header = () => {
 
         {/* Mobile toggle */}
         <button
-          className="md:hidden rounded-full border border-[#172B3D]/25 px-3 py-2 text-text-primary"
+          className="xl:hidden rounded-full border border-[#172B3D]/25 px-3 py-2 text-text-primary"
           onClick={() => setMobileOpen((o) => !o)}
           type="button"
         >
@@ -143,7 +143,7 @@ const Header = () => {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="md:hidden bg-background-warm border-t border-[#172B3D]/10">
+        <div className="xl:hidden bg-background-warm border-t border-[#172B3D]/10">
           <div className="px-4 py-4 space-y-3 text-sm">
             {navItems.map((item) => (
               <Link

@@ -10,9 +10,10 @@
   - cropped to remove the truck cab, which carries another transport company's branding;
   - resized to 1220 × 838 and converted to WebP.
 - **Licence of this adaptation:** the cropped image `transport.webp` is shared under CC BY-SA 4.0.
-- **Attribution shown on the site:** "Photo: Elise240SX / Wikimedia Commons, CC BY-SA 4.0, cropped".
-  It links to the source and the licence and appears in the homepage hero and under the services
-  photo.
+- **Attribution shown on the site:** one credit at the end of the homepage, directly above the site
+  footer, covering both placements (the hero and the "The right transport for your vehicle" section). It
+  gives the title, author (Elise240SX), a link to the Wikimedia Commons source, a link to the CC BY-SA 4.0
+  licence, and the notice that the image was cropped and resized and is shared under CC BY-SA 4.0.
 - **Approved by:** Amilcar Charles, 2026-11-30. It replaces the earlier prototype image, whose usage
   rights were undocumented.
 
