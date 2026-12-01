@@ -6,7 +6,8 @@ import { verifyBookingToken } from '../utils/bookingLinks.js';
 import { syncSelectedPackageToHubspot, syncBookingDetailsToHubspot } from '../utils/hubspotTickets.js';
 import { getStripeClient } from '../utils/stripeClient.js';
 import { hasActiveAuthorization, recordPendingAuthorization } from '../utils/paymentAuthorizations.js';
-import { computeAuthorizationAmountCents, buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
+import { buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
+import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
 
@@ -45,6 +46,24 @@ async function getQuote(referenceId) {
 
 function isBookable(quote) {
   return safe(quote?.pricingStatus).toLowerCase() === 'approved';
+}
+
+// Booking-page data for a package. For a booking renewing its authorization, the amounts shown
+// are exactly what checkout will authorize (see resolveAuthorizationTerms), plus what changed
+// since the customer's accepted authorization so the page can show it before they continue.
+async function bookingResponse(quote, pkg) {
+  const base = quoteToResponse(quote, pkg);
+  const terms = await resolveAuthorizationTerms(quote.reference, pkg, quote);
+  if (!terms.renewal) return base;
+  const dollars = (c) => (c == null ? null : c / 100);
+  const renewal = {
+    previousAmount: dollars(terms.previousAmountCents),
+    amountChanged: terms.amountChanged,
+    revision: terms.revision,
+  };
+  return pkg === 'gold'
+    ? { ...base, total: dollars(terms.amountCents), fee: dollars(terms.amountCents), renewal }
+    : { ...base, fee: dollars(terms.amountCents), renewal };
 }
 
 function quoteToResponse(quote, pkg) {
@@ -93,7 +112,7 @@ router.post('/api/lookup-by-token', async (req, res) => {
     const total = pkg === 'silver' ? quote.silverTotal : quote.goldTotal;
     if (total == null || total === '') return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
 
-    res.json(quoteToResponse(quote, pkg));
+    res.json(await bookingResponse(quote, pkg));
   } catch (err) {
     console.error('Booking token lookup error', err);
     res.status(500).json({ error: 'Unable to retrieve your quote right now.' });
@@ -116,7 +135,7 @@ router.post('/api/lookup', async (req, res) => {
     if (!['silver', 'gold'].includes(pkg)) return res.status(400).json({ error: 'Invalid package.' });
     const total = pkg === 'silver' ? quote.silverTotal : quote.goldTotal;
     if (total == null || total === '') return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
-    res.json(quoteToResponse(quote, pkg));
+    res.json(await bookingResponse(quote, pkg));
   } catch (err) {
     console.error('Booking lookup error', err);
     res.status(500).json({ error: 'Unable to retrieve your quote right now.' });
@@ -419,9 +438,21 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
       return res.status(409).json({ error: 'This booking has already been authorized for payment.' });
     }
 
-    const amountCents = computeAuthorizationAmountCents(quote, pkg);
+    // Current pricing for a first authorization; on renewal, the accepted Gold amount (Silver:
+    // current amount, with any change acknowledged below) unless the customer has confirmed a
+    // revised booking.
+    const { amountCents, amountChanged } = await resolveAuthorizationTerms(referenceId, pkg, quote);
     if (amountCents == null) {
       return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
+    }
+    // If the amount differs from the customer's earlier accepted authorization, the booking page
+    // shows the change and sends back the exact amount displayed. Authorizing that amount in Stripe
+    // is the customer's acceptance; a mismatch means they haven't seen the current amount.
+    if (amountChanged && Number(req.body?.acceptedAmountCents) !== amountCents) {
+      return res.status(409).json({
+        error: 'The amount for your booking has changed. Please review the updated amount on this page before continuing.',
+        amountChanged: true,
+      });
     }
 
     const baseUrl = process.env.BOOKING_SITE_URL || 'https://www.roadamericatransport.com';

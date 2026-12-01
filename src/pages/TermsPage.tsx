@@ -1,26 +1,29 @@
 // src/pages/TermsPage.tsx
 import SEO from "../components/SEO";
 
+// Set to the publication date when this version of the Terms goes live (no longer the viewing date).
+const TERMS_LAST_UPDATED = "November 30, 2026";
+
 const TermsPage = () => {
   return (
     <main className="min-h-screen bg-brand-dark px-4 py-12 text-text-primary">
       <SEO
         title="Terms & Conditions"
-        description="Road America Auto Transport Terms & Conditions. Read our service agreement, liability limitations, and cancellation policies."
+        description="Road America Auto Transport Terms & Conditions. Read our service agreement, payment authorization, cancellation, and liability terms."
         canonical="/terms"
       />
       <div className="mx-auto max-w-4xl">
         <header className="mb-10">
           <h1 className="font-display text-3xl font-bold">Terms &amp; Conditions</h1>
           <p className="mt-2 text-sm text-text-muted">
-            Last updated: {new Date().toLocaleDateString()}
+            Last updated: {TERMS_LAST_UPDATED}
           </p>
 
           <p className="mt-6 text-sm leading-6 text-text-primary">
             These Terms &amp; Conditions (“Terms”) constitute a legally binding
             agreement between <span className="font-semibold text-text-primary">Road America Auto Transport</span>{" "}
             (“Road America Auto Transport,” “RA,” “we,” “us,” or “our”) and the customer (“Customer,”
-            “you,” or “your”). By requesting services, booking transportation, submitting
+            “you,” or “your”). By requesting services, booking transportation, authorizing a
             payment, or otherwise authorizing Road America Auto Transport to arrange transportation,
             you acknowledge that you have read, understood, and agreed to these Terms.
           </p>
@@ -58,87 +61,164 @@ const TermsPage = () => {
           <h2 className="text-xl font-bold text-text-primary">2. Contract Formation</h2>
 
           <p className="text-sm leading-6 text-text-primary">
-            This agreement becomes binding upon the earliest of:
+            Requesting or receiving a quote does not create a booking or obligate you to book. This
+            agreement becomes binding when you accept these Terms during booking (by checking the
+            Booking Terms &amp; Conditions box before submitting your booking details) or when you
+            authorize payment for your booking, whichever happens first.
           </p>
-
-          <ul className="list-disc space-y-2 pl-5 text-sm text-text-primary">
-            <li>Customer’s written or electronic acceptance of these Terms, or</li>
-            <li>
-              Submission of payment, deposit, or authorization for Road America Auto Transport to begin
-              dispatch or carrier-sourcing efforts.
-            </li>
-          </ul>
         </section>
 
         {/* 3 */}
         <section className="mt-12">
           <h2 className="mb-6 text-2xl font-bold text-text-primary">
-            3. Service Types &amp; Payment Structure
+            3. Quotes, Booking &amp; Payment
           </h2>
 
           <div className="grid gap-6 md:grid-cols-2">
             {/* GOLD */}
             <div className="rounded-2xl border border-gold-border bg-gold-bg p-6 shadow-soft-card">
               <h3 className="mb-4 text-lg font-semibold text-gold-heading">
-                Gold Package
+                Gold Package (all-inclusive)
               </h3>
 
               <ul className="space-y-2 text-sm text-text-primary">
-                <li>• Road America Auto Transport manages full logistics coordination</li>
-                <li>• Customer pays Road America Auto Transport the full transport amount</li>
-                <li>• Road America Auto Transport pays the carrier directly</li>
-                <li>• Includes broker fee and applicable electronic payment processing fees</li>
+                <li>• One all-inclusive price, which includes Road America Auto Transport’s broker fee (not an additional charge), the carrier’s transportation charge, and applicable electronic payment processing fees</li>
+                <li>• At booking, you authorize the full all-inclusive amount</li>
+                <li>• Road America Auto Transport pays the assigned carrier; you make no separate payment to the carrier</li>
+                <li>• Once your booking is confirmed, your Gold price is locked (Section 3.5)</li>
               </ul>
 
               <div className="mt-4 text-xs text-gold-label">
-                Best for clients who want hands-off, full-service transport
+                Best for clients who want one payment and hands-off coordination
               </div>
             </div>
 
             {/* SILVER */}
             <div className="rounded-2xl border border-[#172B3D]/15 bg-white p-6 shadow-soft-card">
               <h3 className="mb-4 text-lg font-semibold text-text-primary">
-                Silver Package
+                Silver Package (cash discount, split payments)
               </h3>
 
               <ul className="space-y-2 text-sm text-text-primary">
-                <li>• Road America Auto Transport secures a carrier</li>
-                <li>• Customer pays Road America Auto Transport the broker fee plus applicable processing fees</li>
+                <li>• At booking, you authorize the amount payable to Road America Auto Transport, which includes the applicable broker fee and processing fees</li>
                 <li>
-                  • Customer pays the carrier directly at delivery (typically in cash,
-                  certified funds, or as specified by the carrier)
+                  • You pay the carrier’s balance (shown as “Pay carrier at delivery”) directly to the
+                  carrier at delivery, using the payment method agreed for your shipment
                 </li>
+                <li>• Your booking page shows the total, the amount payable to Road America Auto Transport, and the carrier balance before you book</li>
               </ul>
 
               <div className="mt-4 text-xs text-text-muted">
-                Best for budget-focused clients comfortable paying carriers directly
+                Best for clients comfortable paying the carrier directly
               </div>
             </div>
           </div>
 
-          {/* 3.5 / 3.6 (recommended protections) */}
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
-              <h3 className="text-lg font-semibold text-text-primary">3.5 Pricing &amp; Quote Accuracy</h3>
+              <h3 className="text-lg font-semibold text-text-primary">3.1 Your Quote</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
-                All price quotes provided by Road America Auto Transport are estimates based on the
-                information supplied by the Customer and current market conditions.
-                Carrier pricing is not guaranteed and may change due to fuel costs,
-                supply and demand, vehicle size, vehicle condition, route, seasonality,
-                or carrier availability. If the carrier’s final price differs from the
-                original quote, Customer agrees to pay the adjusted amount required to
-                secure transport.
+                Your quote is based on the route, vehicle, condition, modifications, transport type,
+                and pickup timing you provide, and on current market conditions. Most quotes are
+                prepared automatically and arrive by email, typically within minutes; some requests
+                need review by our team first. Your secure booking page shows the Gold all-inclusive
+                price and, for Silver, the total, the amount payable to Road America Auto Transport, and
+                the carrier balance. Receiving a quote does not reserve a carrier or a pickup date.
+                The secure booking link sent with your quote is valid for 14 days after it is issued.
+                This is a link expiry, not a price guarantee: if your link has expired, contact us for
+                a new one, and if your price has changed we will explain it before you book.
               </p>
             </div>
 
             <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
-              <h3 className="text-lg font-semibold text-text-primary">3.6 Inaccurate or Incomplete Information</h3>
+              <h3 className="text-lg font-semibold text-text-primary">3.2 Booking</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
-                If the Customer provides inaccurate or incomplete vehicle information
-                including but not limited to size, weight, operability, modifications,
-                or pickup accessibility, Road America Auto Transport and the carrier may adjust pricing,
-                cancel the order, or refuse transport. Additional fees may apply and are
-                the sole responsibility of the Customer.
+                To book, you select Gold or Silver on your secure booking page, provide pickup and
+                delivery details, accept these Terms, and authorize payment through Stripe. Your
+                booking is confirmed when your payment authorization is completed and the booking page
+                confirms that your payment has been authorized. By booking, you authorize Road America
+                Auto Transport to arrange transportation of your vehicle on the booked terms,
+                including searching for and assigning a carrier. Road America Auto Transport’s broker
+                fee is included in the amount you authorize and is not an additional charge. It is
+                based on your shipment’s route mileage and is not shown as a separate amount during
+                booking. If a cancellation requires it, our team calculates the broker fee for your
+                shipment and tells you that amount together with your refund.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.3 Payment Authorization</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                A payment authorization asks your card issuer to temporarily reserve the authorized
+                amount (the Gold all-inclusive amount, or for Silver the amount payable to Road America
+                Auto Transport) from your available
+                funds. It is not a completed charge. It may appear as a pending transaction and reduce
+                your available balance. How long a pending authorization is shown, and when released
+                funds become available again, is determined by your card issuer. Payments are processed
+                by Stripe; our team does not collect card information over the phone.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.4 Carrier Search</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                After your booking is confirmed and any required review of your booking details is
+                complete, we begin searching for a carrier, for example by posting your shipment to
+                carrier networks and contacting carriers. Searching for a carrier does not earn our
+                broker fee and does not authorize us to charge your card.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.5 Pricing &amp; Price Changes</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                <span className="font-semibold">Gold:</span> once your booking is confirmed, your Gold
+                all-inclusive price is locked and will not change, except for a change you approve under
+                Section 3.6.{" "}
+                <span className="font-semibold">Silver:</span> the carrier’s portion of the price can
+                change with carrier availability and market conditions.{" "}
+                <span className="font-semibold">Either package:</span> we will explain any proposed
+                change to the price or to other material terms of your shipment, and we will not
+                confirm a carrier assignment, or charge your card, on changed terms unless you approve
+                the change.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.6 Changes and Inaccurate or Incomplete Information</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                You can contact our team to request changes to your booking. If you request a change,
+                or if the vehicle or shipment information you provided is inaccurate or incomplete
+                (including size, weight, operability, modifications, or pickup accessibility), an
+                updated price or other changed terms may be required. We will explain the change and
+                ask for your approval. If you do not approve it, you may cancel under Section 4, or we
+                may cancel the booking if the shipment cannot be completed as booked.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.7 Confirmed Carrier Assignment &amp; Payment Capture</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                A “Confirmed Carrier Assignment” occurs when a specific carrier has accepted your
+                shipment, Road America Auto Transport has approved that carrier, and the assignment
+                matches the price and material terms you approved. Only after a Confirmed Carrier
+                Assignment do we capture (charge) your authorized payment, and only up to the amount you
+                authorized. Our broker fee is earned at the same time. Posting your shipment to carrier
+                networks or otherwise searching for a carrier is not a Confirmed Carrier Assignment.
+                Where our website or messages refer to your carrier being “dispatched” or to
+                “dispatch,” they mean a Confirmed Carrier Assignment.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
+              <h3 className="text-lg font-semibold text-text-primary">3.8 If Your Authorization Expires</h3>
+              <p className="mt-2 text-sm leading-6 text-text-primary">
+                Card authorizations are held only for a limited time set by the card networks and
+                Stripe. If your authorization expires or is released before a Confirmed Carrier
+                Assignment, it can no longer be charged. We will contact you to renew it through your
+                secure booking page. A renewed authorization is for your booked amount unless you
+                approve a change under Section 3.5 or 3.6. We will not confirm a carrier assignment or
+                charge your card until a valid authorization is in place.
               </p>
             </div>
           </div>
@@ -147,66 +227,55 @@ const TermsPage = () => {
         {/* 4 */}
         <section className="mt-12">
           <h2 className="mb-4 text-2xl font-bold text-text-primary">
-            4. Dispatch, Cancellation &amp; Refund Policy
+            4. Cancellation &amp; Refunds
           </h2>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            {/* Dispatch */}
             <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
-              <h3 className="mb-3 text-lg font-semibold text-text-primary">Dispatch Defined</h3>
-
+              <h3 className="mb-3 text-lg font-semibold text-text-primary">Before a Confirmed Carrier Assignment</h3>
               <p className="text-sm leading-6 text-text-primary">
-                “Dispatch” occurs when Road America Auto Transport has begun carrier sourcing, posted
-                the load, negotiated pricing, reserved carrier capacity, or otherwise
-                initiated efforts to assign a carrier.
+                You may cancel by contacting our team. There is no broker cancellation fee and no
+                processing-fee deduction. We release any uncaptured authorization and refund any
+                payment we have collected. When released or refunded funds become available again is
+                determined by your card issuer. The same applies if you decline a proposed change under
+                Section 3.5 or 3.6 before a Confirmed Carrier Assignment.
               </p>
-
-              <div className="mt-4 rounded-xl border border-[#172B3D]/10 bg-[#172B3D]/5 p-4">
-                <p className="text-xs font-semibold text-text-primary">Examples include:</p>
-                <ul className="mt-2 space-y-1 text-xs text-text-primary">
-                  <li>• Posting your route to carrier networks</li>
-                  <li>• Negotiating carrier pricing or pickup windows</li>
-                  <li>• Reserving capacity or confirming availability</li>
-                </ul>
-              </div>
             </div>
 
-            {/* Refund */}
             <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
-              <h3 className="mb-3 text-lg font-semibold text-text-primary">Refund Policy</h3>
+              <h3 className="mb-3 text-lg font-semibold text-text-primary">After a Confirmed Carrier Assignment</h3>
+              <p className="text-sm leading-6 text-text-primary">
+                If you cancel after a Confirmed Carrier Assignment, Road America Auto Transport retains
+                only the broker fee for your shipment, calculated as described in Section 3.2, and refunds
+                everything else you paid to Road America Auto Transport, including the processing
+                portion. Road America Auto Transport absorbs its processing costs and any carrier or
+                third-party cancellation charges it incurs because of your cancellation; none are passed
+                on to you.
+              </p>
+            </div>
 
-              <div className="space-y-4 text-sm text-text-primary">
-                <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4">
-                  <p className="font-semibold text-emerald-200">Before dispatch</p>
-                  <p className="mt-1 text-xs leading-5 text-text-primary">
-                    Refunds may be issued at Road America Auto Transport’s discretion, minus all merchant
-                    and processing fees.
-                  </p>
-                </div>
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card lg:col-span-2">
+              <h3 className="mb-3 text-lg font-semibold text-text-primary">If a Carrier Cancels</h3>
+              <p className="text-sm leading-6 text-text-primary">
+                A carrier’s cancellation is not a cancellation by you. We will offer you a replacement
+                carrier under your agreed terms. If a replacement would involve a material change to your
+                price or other terms, we will explain it and ask for your approval; your Gold price remains
+                locked unless you approve a change. If we cannot provide a replacement under your agreed
+                terms, including if you do not approve a proposed change, we will cancel the booking,
+                release any uncaptured authorization, and refund everything you paid to Road America Auto
+                Transport, including the broker fee and the processing portion.
+              </p>
+            </div>
 
-                <div className="rounded-xl border border-red-400/20 bg-red-400/10 p-4">
-                  <p className="font-semibold text-red-200">After dispatch</p>
-                  <ul className="mt-2 space-y-1 text-xs leading-5 text-text-primary">
-                    <li>• No refunds</li>
-                    <li>• Broker fees are fully earned</li>
-                    <li>• Merchant/processing fees are never refundable</li>
-                  </ul>
-                </div>
-
-                <p className="text-xs leading-5 text-text-muted">
-                  Carrier cancellation, weather delays, mechanical issues, or schedule changes
-                  do not entitle the Customer to a refund once dispatch efforts have begun.
-                </p>
-
-                <div className="rounded-xl border border-[#172B3D]/10 bg-[#172B3D]/5 p-4">
-                  <p className="text-xs font-semibold text-text-primary">Important:</p>
-                  <p className="mt-1 text-xs leading-5 text-text-primary">
-                    Failure to accept a carrier due to price adjustments, vehicle condition,
-                    or scheduling changes does not entitle the Customer to a refund once dispatch
-                    has begun.
-                  </p>
-                </div>
-              </div>
+            <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card lg:col-span-2">
+              <h3 className="mb-3 text-lg font-semibold text-text-primary">Payments to Road America and Payments to the Carrier</h3>
+              <p className="text-sm leading-6 text-text-primary">
+                The refunds described in this Section cover amounts paid to Road America Auto Transport.
+                With Silver, you pay the carrier’s balance directly to the carrier at delivery; that
+                payment is made to the carrier, not to us, and we cannot refund money paid to or held by
+                a carrier. Any carrier cancellation charge resulting from a cancellation under this
+                Section is handled by Road America Auto Transport as described above.
+              </p>
             </div>
           </div>
         </section>

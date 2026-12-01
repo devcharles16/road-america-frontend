@@ -893,6 +893,17 @@ router.get(
         .maybeSingle();
       if (detailsErr) throw detailsErr;
 
+      // Latest payment authorization, for staff handling a cancellation or refund (refunds and the
+      // broker cancellation fee are calculated manually).
+      const { data: authorization, error: authErr } = await supabase
+        .from("payment_authorizations")
+        .select("status, package, amount_cents, authorized_at, captured_amount_cents, captured_at")
+        .eq("reference_id", referenceId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (authErr) throw authErr;
+
       let auditLog = null;
       if (req.userRole === "admin") {
         const { data: log, error: logErr } = await supabase
@@ -904,7 +915,7 @@ router.get(
         auditLog = log;
       }
 
-      return res.json({ quote, selection: selection || null, details: details || null, auditLog });
+      return res.json({ quote, selection: selection || null, details: details || null, authorization: authorization || null, auditLog });
     } catch (err) {
       console.error("Admin booking lookup error:", err);
       return res.status(500).json({ message: "Server error retrieving booking." });

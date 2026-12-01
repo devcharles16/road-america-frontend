@@ -41,6 +41,10 @@ function money(value?: number | null) {
   return Number.isFinite(n) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n) : "—";
 }
 
+function cents(value?: number | null) {
+  return value == null ? "—" : money(value / 100);
+}
+
 function formatDateTime(value?: string | null) {
   if (!value) return "—";
   const d = new Date(value);
@@ -207,6 +211,28 @@ export default function AdminBookingDetailsPage() {
               <Field label="Silver total" value={money(quote.silver_total_price)} />
               <Field label="Gold total" value={money(quote.gold_total_price)} />
             </div>
+          </div>
+
+          <div className="rounded-xl border border-[#172B3D]/10 bg-background-warm p-5">
+            <h2 className="font-display text-lg font-semibold">Payment authorization</h2>
+            {!view.authorization ? (
+              <p className="mt-3 text-sm text-text-muted">No payment authorization yet.</p>
+            ) : (
+              <>
+                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                  <Field label="Status" value={view.authorization.status} />
+                  <Field label="Authorized amount" value={cents(view.authorization.amount_cents)} />
+                  <Field label="Captured amount" value={cents(view.authorization.captured_amount_cents)} />
+                </div>
+                {view.authorization.status === "captured" && (
+                  <p className="mt-4 text-sm text-text-muted">
+                    Refunds are calculated by staff and issued manually in Stripe under the Terms (Section 4):
+                    after a confirmed assignment, a customer cancellation keeps only the mileage-based broker fee
+                    for this shipment; a carrier cancellation with no replacement under the agreed terms is refunded in full.
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
           <div className="rounded-xl border border-[#172B3D]/10 bg-background-warm p-5">
