@@ -127,7 +127,7 @@ export default function HomePageRefresh() {
           <div className="proof-item">
             <svg className="proof-icon" viewBox="0 0 40 44" aria-hidden="true"><rect x="7" y="17" width="26" height="22" rx="4" /><path d="M13 17v-5a7 7 0 0 1 14 0v5M20 24v7" /></svg>
             <div>
-              <strong>Secure Stripe Payments</strong>
+              <strong>Secure Online Payments</strong>
               <p>Authorize your payment at booking. Your card is charged only when your carrier is dispatched.</p>
             </div>
           </div>
