@@ -112,7 +112,16 @@ const Footer = () => {
       <div className="border-t border-footer-text/10 py-4 text-center text-[11px] text-footer-text">
         © {new Date().getFullYear()} Road America Auto Transport. All rights reserved.
         <br />
-        Road America Auto Transport is operated by A&amp;D Charles Trading Company LLC.
+        Road America Auto Transport — a brand of{" "}
+        <a
+          href="https://adcharlestrading.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-white"
+        >
+          A&amp;D Charles Trading Company LLC
+        </a>
+        .
       </div>
     </footer>
   );
