@@ -41,7 +41,7 @@ const FAQS: Array<[string, string]> = [
   ["What is an authorization hold?",
     "Your bank temporarily reserves the applicable payment amount. This may appear as a pending transaction and reduce your available balance."],
   ["Is my payment information secure?",
-    "Payments are securely processed through Stripe. Our team does not collect your card information over the phone."],
+    "Pay securely online. Our team never collects your card information over the phone."],
   ["Is my quote a guaranteed final price?",
     "Your quote shows the price and payment terms for your move. With Gold, your transportation price is locked once your booking is confirmed. Changes to your shipment details may require an updated price, which we will explain before you approve the change."],
   ["Are pickup and delivery dates guaranteed?",
@@ -273,7 +273,7 @@ export default function HomePageRefresh() {
               <div><b>02</b><strong>Awaiting carrier</strong><span>No payment collected.</span></div>
               <div><b>03</b><strong>Carrier dispatched</strong><span>Authorized payment charged.</span></div>
             </div>
-            <p className="hold-foot">Payments are securely processed through Stripe. Our team does not collect card information over the phone.</p>
+            <p className="hold-foot">Pay securely online. Our team never collects your card information over the phone.</p>
           </div>
 
           <p className="plan-note">Your written quote explains the total price, payment schedule, and terms. Prices and pickup windows depend on your shipment and carrier availability. Any price guarantee must be stated in your written agreement.</p>

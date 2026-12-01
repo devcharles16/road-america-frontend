@@ -65,7 +65,7 @@ export default function FirstCarShipmentPage() {
               <p>
                 On your booking page you’ll enter the pickup and delivery addresses, contact names and phone numbers, the
                 date your vehicle is available, and any access notes. Then you accept our Terms and authorize payment
-                through Stripe.
+                through our secure booking page.
               </p>
               <p>
                 <strong>A hold is not a charge.</strong> Authorizing asks your bank to set aside the amount for now. It may
