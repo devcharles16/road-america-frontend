@@ -13,7 +13,7 @@
 <label for="email">Email address</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><p><button class="cta" id="lookupBtn">Review booking</button></p></form></section>
 <div id="message" class="notice" role="status"></div>
 <section id="booking" class="layout"><div><div class="card"><h2>Shipment summary</h2><div class="details"><div class="detail"><b>Vehicle</b><span id="vehicle"></span></div><div class="detail"><b>Transport</b><span id="transport"></span></div><div class="detail"><b>Route</b><span id="route"></span></div><div class="detail"><b>Pickup window</b><span id="window"></span></div></div></div><div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Selected package</h2><a class="switch" id="switch" href="#">Change package</a></div><div id="selection" class="selected" style="margin-top:16px"><h3 id="packageName"></h3><p id="packageDescription"></p></div></div></div>
-<div class="card"><h2>Price summary</h2><div class="price-row"><span>Total transport price</span><strong id="total"></strong></div><div class="price-row"><span id="feeLabel">Booking fee authorization</span><strong id="fee"></strong></div><div class="price-row"><span>Pay carrier at delivery</span><strong id="carrier"></strong></div><div class="highlight" id="highlight"><b id="highlightLabel">Booking fee authorization</b><strong id="highlightAmount"></strong></div><p class="muted">After confirmation, you'll provide pickup and delivery details before continuing to a secure Stripe payment authorization. Your card will be authorized, not charged, until our team completes booking.</p><button id="confirm" class="cta">Confirm selection</button>
+<div class="card"><h2>Price summary</h2><div class="price-row"><span>Total transport price</span><strong id="total"></strong></div><div class="price-row"><span id="feeLabel">Booking fee authorization</span><strong id="fee"></strong></div><div class="price-row"><span>Pay carrier at delivery</span><strong id="carrier"></strong></div><div class="highlight" id="highlight"><b id="highlightLabel">Booking fee authorization</b><strong id="highlightAmount"></strong></div><p class="muted" id="brokerFeeNote"></p><p class="muted" id="renewalNote" style="display:none"></p><p class="muted">After you select your package, you'll provide pickup and delivery details before continuing to a secure Stripe payment authorization. Your card will be authorized for the amount shown above, not charged. We charge it only after a carrier accepts your shipment and we confirm the carrier assignment.</p><button id="confirm" class="cta">Confirm selection</button>
 <p class="muted" style="text-align:center">You will receive a confirmation of your selection.</p></div></section>
 <section id="detailsStep">
 <div class="card"><div id="detailsBanner"></div>
@@ -39,7 +39,7 @@
 <label class="terms" for="termsAccepted"><input id="termsAccepted" required type="checkbox"><span>I accept the <a href="https://roadamericatransport.com/terms" target="_blank" rel="noopener">Booking Terms &amp; Conditions</a>.</span></label>
 <button id="detailsSubmit" class="cta">Submit booking details</button>
 <div id="payStep"><button id="payBtn" class="cta">Proceed to secure payment authorization</button></div>
-<p class="muted" style="text-align:center">You can update these details any time before payment authorization. Once authorized, changes require contacting our team.</p>
+<p class="muted" style="text-align:center">You can update these details any time before payment authorization. Once authorized, contact our team to request changes; we will explain any change to your price or other material terms and ask for your approval.</p>
 </div>
 </section>
 </main><footer><a href="https://roadamericatransport.com">Website</a><a href="mailto:info@roadamericatransport.com">Contact us</a><a href="https://roadamericatransport.com/terms">Terms &amp; Conditions</a></footer>
@@ -70,14 +70,28 @@
  const looksLikePlaceholder = v => PLACEHOLDER_VALUES.has(String(v || '').trim().toLowerCase());
  let verifiedEmail = '';
  let activeToken = '';
+ let displayedAmountCents = null;
  function msg(s,ok=false){$('message').textContent=s;$('message').className=ok?'notice ok':'notice';$('message').style.display='block'}
  const money = v => {const n=Number(String(v??'').replace(/[$,]/g,''));return Number.isFinite(n)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n):'Contact us';};
 
+ function showBrokerFeeNote() {
+  $('brokerFeeNote').textContent = `Road America's broker fee is included in the ${pkg === 'silver' ? 'amount payable to Road America' : 'all-inclusive amount'}, not an additional charge. It is based on your route mileage. If you cancel after a carrier assignment is confirmed, our team calculates the broker fee for your shipment and refunds the rest, as described in our Terms.`;
+ }
+ function showRenewal(data) {
+  const el = $('renewalNote'), r = data.renewal;
+  if (!r) { el.style.display = 'none'; el.textContent = ''; return; }
+  const what = pkg === 'silver' ? 'amount payable to Road America' : 'all-inclusive amount';
+  let text;
+  if (r.revision === 'pending') text = `Your revised booking shows an updated ${what} of ${money(data.fee)}. Confirm your revised booking details below to accept it.`;
+  else if (r.amountChanged) text = `Your ${what} has changed from ${money(r.previousAmount)} to ${money(data.fee)} since your earlier payment authorization.` + (pkg === 'silver' ? ` The balance payable to the carrier at delivery is ${money(data.carrier)}.` : '') + ' Continuing to payment authorization means you accept this updated amount.';
+  else text = `You are renewing your payment authorization for the same ${what} you accepted earlier (${money(data.fee)}).`;
+  el.textContent = text; el.style.display = 'block';
+ }
  function showBooking(data) {
   $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=data.transport||'—';$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=data.pickupWindow||'To be confirmed';
   $('packageName').textContent=pkg==='silver'?'Silver Cash Discount':'Gold All-Inclusive';$('packageDescription').textContent=pkg==='silver'?'Pay the carrier balance directly at delivery.':'All-inclusive booking with no carrier balance at delivery.';
   $('selection').classList.add(pkg);$('total').textContent=money(data.total);$('fee').textContent=money(data.fee);$('carrier').textContent=money(data.carrier);
-  $('feeLabel').textContent=pkg==='silver'?'Booking fee authorization':'All-inclusive amount';$('highlightLabel').textContent=pkg==='silver'?'Booking fee authorization':'All-inclusive amount';$('highlightAmount').textContent=money(data.fee);
+  $('feeLabel').textContent=pkg==='silver'?'Payable to Road America':'All-inclusive amount';$('highlightLabel').textContent=pkg==='silver'?'Payable to Road America (authorized at booking)':'All-inclusive amount (authorized at booking)';showBrokerFeeNote();showRenewal(data);displayedAmountCents=Math.round(Number(data.fee)*100);$('highlightAmount').textContent=money(data.fee);
   $('highlight').classList.add(pkg);$('confirm').classList.add(pkg);$('confirm').textContent=`Confirm ${title} selection`;
   $('verify').style.display='none';$('booking').style.display='grid';
   prefillFromQuote(data);
@@ -119,7 +133,7 @@
      const body = activeToken ? {token:activeToken,package:pkg} : {reference:$('ref').value.trim().toUpperCase(),email:verifiedEmail,package:pkg};
      const endpoint = activeToken ? '/book/api/confirm-by-token' : '/book/api/confirm';
      const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to confirm');
-     $('confirm').textContent=`${title} package confirmed`;
+     $('confirm').textContent=`${title} package selected`;
      // Payment authorization and the guided details step both require the
      // signed-link token — the email fallback path can confirm a package
      // but can't proceed any further. The backend's own message (d.message)
@@ -128,7 +142,7 @@
      // points at the next action, instead of implying the customer should
      // stop and wait.
      if (activeToken) {
-      msg(`${title} package confirmed! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
+      msg(`${title} package selected! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
       revealDetailsStep(true);
      } else {
       msg((d.message||'Your selection has been received.')+' To continue your booking, please use the original link we emailed you.',true);
@@ -171,7 +185,7 @@
    // When returning from Stripe with ?payment=success, checkPaymentReturn()
    // below owns the authorization message — avoid showing a redundant one
    // here while that poll is in progress.
-   if (!fromReturn) banner('Your booking details are finalized and your payment has already been authorized. Please contact our team for any changes.', true);
+   if (!fromReturn) banner('Your booking is confirmed and your payment is authorized, not charged. Please contact our team for any changes.', true);
    hidePayStep();
   } else if (status === 'review_required') {
    banner('Our team is reviewing the pickup or delivery location on this booking before it can proceed. You can still update the details below.');
@@ -224,7 +238,7 @@
    const data = await r.json();
    if (!r.ok) return;
    if (data.details) {
-    $('confirm').textContent=`${title} package confirmed`;$('confirm').disabled=true;
+    $('confirm').textContent=`${title} package selected`;$('confirm').disabled=true;
     // Resume paths (page load, not a click) never auto-scroll — the
     // customer should land at the top of the page (summary + pricing)
     // and choose to scroll down themselves. Only an active confirm click
@@ -232,8 +246,8 @@
     revealDetailsStep(false);
     fillDetailsForm(data.details, { fromReturn: returningFromSuccess });
    } else if (data.confirmedPackage === pkg) {
-    $('confirm').textContent=`${title} package confirmed`;$('confirm').disabled=true;
-    msg(`${title} package confirmed! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
+    $('confirm').textContent=`${title} package selected`;$('confirm').disabled=true;
+    msg(`${title} package selected! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
     revealDetailsStep(false);
    }
   } catch (err) { /* best-effort resume; a fresh "Confirm selection" is still available */ }
@@ -352,7 +366,7 @@
     deliveryCity: $('deliveryCity').value.trim(), deliveryState: $('deliveryState').value.trim(), deliveryZip: $('deliveryZip').value.trim(),
     deliveryContactName: $('deliveryContactName').value.trim(), deliveryContactPhone: $('deliveryContactPhone').value.trim(),
     vehicleAvailableDate: $('vehicleAvailableDate').value, specialInstructions: $('specialInstructions').value.trim() || null,
-    termsVersion: '1.0', termsAccepted: $('termsAccepted').checked,
+    termsVersion: '2.0', termsAccepted: $('termsAccepted').checked,
    };
    const r = await fetch('/book/api/submit-details-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    const d = await r.json();
@@ -380,7 +394,7 @@
  $('payBtn').addEventListener('click', async () => {
   $('payBtn').disabled = true; $('message').style.display='none';
   try {
-   const r = await fetch('/book/api/create-checkout-session-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:activeToken})});
+   const r = await fetch('/book/api/create-checkout-session-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:activeToken,acceptedAmountCents:displayedAmountCents})});
    const d = await r.json();
    if (!r.ok) throw Error(d.error || 'Unable to start payment authorization.');
    window.location.href = d.url;
@@ -405,7 +419,7 @@
     const d = await r.json();
     const auth = d.authorization;
     if (auth?.status === 'authorized') {
-     msg('Your payment has been authorized. Our team will follow up with next steps. No funds have been charged yet.', true);
+     msg('Your booking is confirmed. Your payment is authorized, not charged: we charge it only after a carrier accepts your shipment and we confirm the carrier assignment. Our team will follow up with next steps.', true);
      setDetailsDisabled(true); hidePayStep();
      return;
     }

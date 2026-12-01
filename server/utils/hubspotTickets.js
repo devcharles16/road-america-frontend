@@ -442,6 +442,8 @@ const CAPTURE_STATUS_LABELS = {
   capture_failed: 'Failed',
   capture_uncertain: 'Failed',
   no_active_authorization: 'Failed',
+  // Refused before any Stripe call; the reason is written to Capture Error.
+  assignment_not_confirmed: 'Failed',
 };
 
 async function setCaptureProperties(ticketId, { result, amountCents, capturedAt, error }) {

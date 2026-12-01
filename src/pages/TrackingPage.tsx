@@ -64,7 +64,7 @@ const STATUS_STEPS: TrackingStep[] = [
   {
     id: "Pending Booking",
     label: "Pending Booking",
-    description: "Awaiting booking confirmation and dispatch details.",
+    description: "Awaiting booking confirmation and carrier assignment.",
   },
   {
     id: "Preparing for Carrier Assignment",
@@ -262,8 +262,8 @@ const TrackingPage = () => {
             </button>
 
             <p className="text-[11px] text-text-muted mt-2">
-              Don’t see your status? Tracking will appear after payment is
-              completed and your vehicle has been dispatched.
+              Don’t see your status? Check that your reference ID and email match
+              your quote email, or contact our team for help.
             </p>
 
             {error && <p className="mt-2 text-[11px] text-red-400">{error}</p>}

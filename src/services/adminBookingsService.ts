@@ -61,10 +61,20 @@ export type AdminBookingAuditEntry = {
   details?: Record<string, unknown> | null;
 };
 
+export type AdminBookingAuthorization = {
+  status?: string | null;
+  package?: "silver" | "gold" | null;
+  amount_cents?: number | null;
+  authorized_at?: string | null;
+  captured_amount_cents?: number | null;
+  captured_at?: string | null;
+};
+
 export type AdminBookingView = {
   quote: AdminBookingQuote;
   selection: AdminBookingSelection | null;
   details: AdminBookingDetails | null;
+  authorization?: AdminBookingAuthorization | null;
   auditLog: AdminBookingAuditEntry[] | null;
 };
 
