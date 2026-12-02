@@ -1,5 +1,6 @@
 // server/notifications/adminAlerts.js
 import { sendEmail } from "../utils/email.js";
+import { renderCustomerEmail, emailParagraph, emailPanel, emailDetailRows, EMAIL_COLORS } from "./emailLayout.js";
 
 
 function splitVehicle(vehicle = "") {
@@ -195,109 +196,30 @@ export async function sendQuoteConfirmationEmail(payload) {
 
   const subject = "We’ve Received Your Transport Quote Request";
 
-  const html = `
-    <div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#2b2b2b; padding:24px; color:#f5f5f5;">
-      <div style="max-width:600px;margin:0 auto;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(135deg,#303030,#383838);">
-
-        <div style="padding:20px 24px;border-bottom:1px solid rgba(255,255,255,0.08);background:linear-gradient(to right,#8C0000,#2b0000);">
-          <h1 style="margin:0;font-size:20px;letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;">
-            Road America Auto Transport
-          </h1>
-          <p style="margin:4px 0 0;font-size:12px;color:rgba(255,255,255,0.75);">
-            Luxury Vehicle Transport • Nationwide
-          </p>
-        </div>
-
-        <div style="padding:24px;">
-          <p style="font-size:15px;margin:0 0 16px;">Hi ${firstName || "there"},</p>
-
-          <p style="font-size:14px;margin:0 0 14px;">
-            Thank you for requesting a transport quote with
-            <strong style="color:#ffffff;">Road America Auto Transport</strong>.
-          </p>
-
-          <p style="font-size:14px;margin:0 0 18px;">
-            We’ve received your details. Your personalized quote will arrive by email, typically within minutes. Some requests need a little more time for our team to review.
-          </p>
-
-          <div style="margin:18px 0;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
-            ${referenceId ? `
-            <p style="margin:0 0 8px;font-size:12px;color:#aaaaaa;">
-              <span style="font-weight:600;color:#ffffff;">Reference ID:</span> ${referenceId}
-            </p>` : ""}
-
-            <table style="border-collapse:collapse;font-size:13px;width:100%;color:#e5e5e5;">
-              <tbody>
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Pickup:</td>
-                  <td style="padding:4px 0;">${pickup || "-"}</td>
-                </tr>
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Dropoff:</td>
-                  <td style="padding:4px 0;">${dropoff || "-"}</td>
-                </tr>
-                <tr>
-<tr>
-  <td style="padding:4px 0;width:34%;color:#aaaaaa;">
-    Pickup Window:
-  </td>
-  <td style="padding:4px 0;">
-    ${formatPickupWindow(preferredPickupWindow)}
-  </td>
-</tr>
-
-
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Year:</td>
-                  <td style="padding:4px 0;">${year}</td>
-                </tr>
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Make:</td>
-                  <td style="padding:4px 0;">${make}</td>
-                </tr>
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Model:</td>
-                  <td style="padding:4px 0;">${model}</td>
-                </tr>
-                <tr>
-  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Condition:</td>
-  <td style="padding:4px 0;">${runningCondition || "-"}</td>
-</tr>
-<tr>
-  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Vehicle Height / Mods:</td>
-  <td style="padding:4px 0;">${formatVehicleHeightMod(vehicleHeightMod)}</td>
-</tr>
-
-                <tr>
-                  <td style="padding:4px 0;width:34%;color:#aaaaaa;">Transport Type:</td>
-                  <td style="padding:4px 0;">${transportType || "-"} transport</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <p style="font-size:13px;margin:0 0 14px;color:#d4d4d4;">
-            If you need to update any details, just reply to this email and our team will be happy to assist.
-          </p>
-
-          <p style="font-size:13px;margin:0 0 4px;color:#d4d4d4;">
-            We look forward to taking great care of your vehicle.
-          </p>
-
-          <p style="font-size:13px;margin:0;color:#d4d4d4;">
-            Warm regards,<br/>
-            <span style="color:#ffffff;font-weight:600;">Road America Auto Transport</span>
-          </p>
-        </div>
-
-        <div style="padding:14px 24px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#8a8a8a;">
-          <p style="margin:0;">
-            This message was sent regarding your recent quote request with Road America Auto Transport.
-          </p>
-        </div>
-      </div>
-    </div>
-  `;
+  const html = renderCustomerEmail({
+    title: subject,
+    bodyHtml: `
+              ${emailParagraph(`Hi ${firstName || "there"},`)}
+              ${emailParagraph(`Thank you for requesting a transport quote with <strong style="color:${EMAIL_COLORS.ink};">Road America Auto Transport</strong>.`)}
+              ${emailParagraph("We’ve received your details. Your personalized quote will arrive by email, typically within minutes. Some requests need a little more time for our team to review.", { marginBottom: 20 })}
+              ${emailPanel(`
+                    ${referenceId ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:${EMAIL_COLORS.ink};"><span style="color:${EMAIL_COLORS.muted};">Reference ID:</span> <strong style="color:${EMAIL_COLORS.red};">${referenceId}</strong></p>` : ""}
+                    ${emailDetailRows([
+                      ["Pickup:", pickup || "-"],
+                      ["Dropoff:", dropoff || "-"],
+                      ["Pickup Window:", formatPickupWindow(preferredPickupWindow)],
+                      ["Year:", year],
+                      ["Make:", make],
+                      ["Model:", model],
+                      ["Condition:", runningCondition || "-"],
+                      ["Vehicle Height / Mods:", formatVehicleHeightMod(vehicleHeightMod)],
+                      ["Transport Type:", `${transportType || "-"} transport`],
+                    ])}`)}
+              ${emailParagraph("If you need to update any details, just reply to this email and our team will be happy to assist.")}
+              ${emailParagraph("We look forward to taking great care of your vehicle.")}
+              ${emailParagraph(`Warm regards,<br/><strong style="color:${EMAIL_COLORS.ink};">Road America Auto Transport</strong>`, { marginBottom: 20 })}`,
+    footerHtml: `<p style="margin:0;">This message was sent regarding your recent quote request with Road America Auto Transport.</p>`,
+  });
 
   return await sendEmail({
     to: email,
