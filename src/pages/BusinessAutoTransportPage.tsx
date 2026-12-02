@@ -341,7 +341,7 @@ function FounderApproachSection() {
               </p>
 
               <p className="text-sm text-text-primary leading-relaxed font-light">
-                Before founding Road America, Amilcar led a team supporting more than 2,000 clients across North America, with a combined portfolio of approximately 870,000 vehicles. His experience spans retail, logistics, energy, telecommunications, distribution, and commercial services.
+                During his career in fleet management, Amilcar led a team supporting more than 2,000 clients across North America, with a combined portfolio of approximately 870,000 vehicles. His experience spans retail, logistics, energy, telecommunications, distribution, and commercial services.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-text-primary pt-2">
