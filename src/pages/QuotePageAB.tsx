@@ -12,6 +12,7 @@ import { rankSuggestions } from "../services/vehicleSearch";
 import { isKnownMakeOrAlias } from "../services/vehicleCatalog";
 import { ChevronRight, ChevronLeft, CheckCircle2, Loader2, Search } from "lucide-react";
 import { Link } from "react-router-dom";
+import { trackQuoteLead } from "../lib/metaPixel";
 
 type QuoteFormState = {
   pickupCity: string;
@@ -168,6 +169,8 @@ const QuotePageAB = () => {
         vehicleHeightMod: form.vehicleHeightMod as any,
         captchaToken,
       });
+      // Meta Lead: only after the backend saved the quote; never throws.
+      trackQuoteLead(created.referenceId);
 
       const pickup = `${form.pickupCity}, ${form.pickupState}`;
       const dropoff = `${form.deliveryCity}, ${form.deliveryState}`;
