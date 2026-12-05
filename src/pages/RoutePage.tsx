@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import SEO from "../components/SEO";
 import { trackConversion } from "../lib/analytics";
+import { trackQuoteLead } from "../lib/metaPixel";
 import VehicleSelector from "../components/VehicleSelector";
 import { getRouteBySlug, ROUTES_DATA, type RouteConfig } from "../data/routesData";
 
@@ -202,6 +203,8 @@ export default function RoutePage({ routeId }: RoutePageProps) {
             setCreatedQuote(created);
             setShowSuccessModal(true);
 
+            // Meta Lead: only after the backend saved the quote; never throws.
+            trackQuoteLead(created.referenceId);
             trackConversion("AW-857831655/JjC4CNf4z5YaEKe6x5iD");
 
             const pickup = `${form.pickupCity}, ${form.pickupState}`;

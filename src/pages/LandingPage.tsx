@@ -11,6 +11,7 @@ import {
 import { ShieldCheck, Truck, Clock, CheckCircle2, Star, ChevronDown } from "lucide-react";
 import SEO from "../components/SEO";
 import { trackConversion } from "../lib/analytics";
+import { trackQuoteLead } from "../lib/metaPixel";
 import VehicleSelector from "../components/VehicleSelector";
 
 type QuoteFormState = {
@@ -149,6 +150,9 @@ const LandingPage = () => {
             setCreatedQuote(created);
             setCreatedQuote(created);
             setShowSuccessModal(true);
+
+            // Meta Lead: only after the backend saved the quote; never throws.
+            trackQuoteLead(created.referenceId);
 
             // Track Google Ads Conversion
             trackConversion('AW-857831655/JjC4CNf4z5YaEKe6x5iD');
