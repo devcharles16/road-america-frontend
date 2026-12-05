@@ -13,6 +13,7 @@ import bookingRouter from "./routes/bookingRouter.js";
 import hubspotSyncRouter from "./routes/hubspotSyncRouter.js";
 import notificationPreferencesRouter from "./routes/notificationPreferencesRouter.js";
 import stripeWebhookRouter from "./routes/stripeWebhookRouter.js";
+import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
 
@@ -27,34 +28,9 @@ app.set("trust proxy", 1);
  * - You are using Authorization: Bearer <token>
  * - You are NOT using cookies, so credentials should be false
  * ========================================================= */
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://localhost:5174",
-  "http://localhost:4173",
-  "https://roadamericatransport.com",
-  "https://www.roadamericatransport.com",
-  process.env.FRONTEND_URL,
-].filter(Boolean);
-
-const corsOptions = {
-  origin: (origin, cb) => {
-    // Allow requests with no origin (Postman, server-to-server)
-    if (!origin) return cb(null, true);
-
-    if (allowedOrigins.includes(origin)) {
-      return cb(null, true);
-    }
-
-    console.warn(`[CORS] Blocked origin: ${origin}`);
-    // Block unknown origins cleanly (so behavior is predictable)
-    return cb(null, false);
-  },
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "Cache-Control"],
-  optionsSuccessStatus: 204,
-  credentials: false, // ✅ IMPORTANT for Bearer-token auth
-  maxAge: 86400,
-};
+// Exact-match allow-list: local dev, both production origins, FRONTEND_URL, and the
+// optional single CORS_PREVIEW_ORIGIN. See utils/corsOrigins.js.
+const corsOptions = createCorsOptions(process.env);
 
 // CORS must be BEFORE routes
 app.use(cors(corsOptions));
