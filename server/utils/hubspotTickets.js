@@ -469,16 +469,18 @@ async function setCaptureProperties(ticketId, { result, amountCents, capturedAt,
 // ---------------------------------------------------------------------------------------------
 // Booking cancellation (HubSpot "Cancellation Request" = Cancel).
 //
-// HubSpot names not already used by this file come from explicit configuration, never guessed.
-// See CANCELLATION_SETUP.md for the full table. Anything missing fails closed: the cancellation is
-// still recorded and the hold still released, but the ticket is never moved automatically.
-//   HUBSPOT_CANCELLATION_REQUEST_PROPERTY     internal name of "Cancellation Request" (required to run)
+// Defaults are the values VERIFIED in the Road America HubSpot portal (read-only API reads of the
+// ticket property definitions and the "Road America - Lead Intake" pipeline, 2026-12-06). Each can
+// be overridden by the environment variable shown. See CANCELLATION_SETUP.md. Anything missing or
+// unknown fails closed: the cancellation is still recorded and the hold still released, but
+// Cancellation Status is never set to Completed. (Moving the ticket to Customer Canceled is done
+// by a HubSpot workflow when Cancellation Status becomes Completed, not by this server.)
+//   HUBSPOT_CANCELLATION_REQUEST_PROPERTY     internal name of "Cancellation Request"
 //   HUBSPOT_CANCELLATION_CANCEL_LABEL         option LABEL meaning cancel (default "Cancel")
 //   HUBSPOT_CD_LISTING_ID_PROPERTY            internal name of the Central Dispatch Listing ID
 //   HUBSPOT_CD_POSTING_STATUS_PROPERTY        internal name of the posting status property
 //   HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES    internal value(s) of "Not Posted" ONLY. Blank,
 //                                             Posting, Posted, Failed and unknown never qualify.
-//   HUBSPOT_CUSTOMER_CANCELED_STAGE_ID        internal id of the "Customer Canceled" stage
 //   Carrier assignment (at least one source must be configured):
 //   HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS          stage ids where no carrier can be assigned yet
 //   HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS        stage ids for Assigned/Dispatched and every later stage
@@ -487,7 +489,31 @@ async function setCaptureProperties(ticketId, { result, amountCents, capturedAt,
 //      {"property":"y","type":"enumeration","assigned":["v1"],"notAssigned":["v2"]},
 //      {"property":"z","type":"text"}]                                     non-blank=assigned
 //     Blank is "unknown" unless the entry sets "blank":"not_assigned". Any other value is unknown.
-// Result properties written by this flow (to be created in HubSpot with these internal names):
+// Verified defaults ("Road America - Lead Intake" pipeline 772900939). Stages in neither list —
+// Follow-Up, No Response/Dead Lead, Customer Canceled, Ticket Closed, and every stage of other
+// pipelines — are "unknown": the payment is still handled but the cancellation is not completed.
+export const VERIFIED_CANCELLATION_DEFAULTS = Object.freeze({
+  requestProperty: 'cancellation_request',
+  listingIdProperty: 'central_dispatch_listing_id',
+  postingStatusProperty: 'central_dispatch_posting_status',
+  postingNeverPostedValues: ['Not Posted'],
+  preAssignmentStageIds: [
+    '1129719714', // New Request
+    '1130078584', // Quote Sent
+    '1130078586', // Ready to Book
+    '1331037006', // Future Booking
+    '1130078587', // Invoice Sent
+    '1130078588', // Invoice Paid
+    '1232239133', // Posted to load board (listing/posting checks still apply)
+  ],
+  carrierAssignedStageIds: [
+    '1130078589', // Assigned / Dispatched
+    '1232265531', // Picked Up
+    '1130078590', // Delivered
+  ],
+});
+
+// Result properties written by this flow (verified to exist with these internal names/values):
 export const CANCELLATION_STATUS_PROPERTY = 'cancellation_status'; // dropdown
 export const CANCELLATION_RESULT_PROPERTY = 'cancellation_result'; // multi-line text
 export const CANCELLATION_STATUS_VALUES = { in_progress: 'in_progress', action_required: 'action_required', completed: 'completed' };
@@ -522,17 +548,20 @@ export function parseCarrierAssignmentFields(raw) {
 }
 
 export function getCancellationConfig(env = process.env) {
-  const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const D = VERIFIED_CANCELLATION_DEFAULTS;
+  // Unset -> verified default; set (even to empty) -> exactly what was set (empty disables).
+  const text = (name, fallback) => (env[name] === undefined ? fallback : env[name].trim() || null);
+  const list = (name, fallback) =>
+    env[name] === undefined ? [...fallback] : String(env[name]).split(',').map((s) => s.trim()).filter(Boolean);
   const carrierFields = parseCarrierAssignmentFields(env.HUBSPOT_CARRIER_ASSIGNMENT_FIELDS);
   return {
-    requestProperty: env.HUBSPOT_CANCELLATION_REQUEST_PROPERTY?.trim() || null,
+    requestProperty: text('HUBSPOT_CANCELLATION_REQUEST_PROPERTY', D.requestProperty),
     cancelLabel: env.HUBSPOT_CANCELLATION_CANCEL_LABEL?.trim() || 'Cancel',
-    listingIdProperty: env.HUBSPOT_CD_LISTING_ID_PROPERTY?.trim() || null,
-    postingStatusProperty: env.HUBSPOT_CD_POSTING_STATUS_PROPERTY?.trim() || null,
-    postingNeverPostedValues: list(env.HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES),
-    customerCanceledStageId: env.HUBSPOT_CUSTOMER_CANCELED_STAGE_ID?.trim() || null,
-    preAssignmentStageIds: list(env.HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS),
-    carrierAssignedStageIds: list(env.HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS),
+    listingIdProperty: text('HUBSPOT_CD_LISTING_ID_PROPERTY', D.listingIdProperty),
+    postingStatusProperty: text('HUBSPOT_CD_POSTING_STATUS_PROPERTY', D.postingStatusProperty),
+    postingNeverPostedValues: list('HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES', D.postingNeverPostedValues),
+    preAssignmentStageIds: list('HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS', D.preAssignmentStageIds),
+    carrierAssignedStageIds: list('HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS', D.carrierAssignedStageIds),
     carrierAssignmentFields: carrierFields.fields,
     carrierAssignmentFieldsError: carrierFields.error,
   };
@@ -584,21 +613,18 @@ export async function getTicketOptionValueByLabel(propertyName, label) {
 }
 
 /**
- * Writes the cancellation result to the ticket. Never throws; returns what succeeded so the
- * caller can report it. The stage is moved (separate PATCH) only after the result properties
- * were written, so a failed write never leaves a moved ticket without its explanation.
+ * Writes the cancellation result to the ticket in one PATCH (Cancellation Status, Cancellation
+ * Result, and Customer Card Hold Status when the hold is gone). Never moves the ticket's stage:
+ * a HubSpot workflow does that when Cancellation Status becomes "completed". Never throws.
  */
-export async function writeCancellationOutcome(ticketId, referenceId, { cancellationStatus, message, cardHoldStatus, moveToStageId }) {
+export async function writeCancellationOutcome(ticketId, referenceId, { cancellationStatus, message, cardHoldStatus }) {
   const properties = {
     [CANCELLATION_STATUS_PROPERTY]: CANCELLATION_STATUS_VALUES[cancellationStatus],
     [CANCELLATION_RESULT_PROPERTY]: message,
   };
   if (cardHoldStatus) properties[CUSTOMER_CARD_HOLD_STATUS_PROPERTY] = cardHoldStatus;
   const propertiesWritten = await patchPropertiesSafely(ticketId, referenceId, properties);
-  const stageMoved = moveToStageId && propertiesWritten
-    ? await patchPropertiesSafely(ticketId, referenceId, { hs_pipeline_stage: moveToStageId })
-    : false;
-  return { propertiesWritten, stageMoved };
+  return { propertiesWritten };
 }
 
 /**

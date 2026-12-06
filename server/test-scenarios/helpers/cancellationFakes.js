@@ -39,6 +39,6 @@ export function cancellationHubspotStubs(hs) {
     findUniqueTicketIdForReference: hs,
     getTicketForCancellation: hs,
     getTicketOptionValueByLabel: hs,
-    writeCancellationOutcome: async () => ({ propertiesWritten: true, stageMoved: false }),
+    writeCancellationOutcome: async () => ({ propertiesWritten: true }),
   };
 }

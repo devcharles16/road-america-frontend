@@ -11,10 +11,12 @@
 //      from HubSpot on THIS request (plus the mirrored tracking status). Nothing is removed or
 //      canceled in Central Dispatch by this code. Missing configuration or any unknown/conflicting
 //      value fails closed (no automatic completion).
-//   5. Before moving the ticket to Customer Canceled, the ticket is read again and everything in
-//      step 4 (and the request itself, and the current stage) is re-checked. This narrows the
+//   5. Before reporting Cancellation Status = completed, the ticket is read again and everything
+//      in step 4 (and the request itself, and the current stage) is re-checked. This narrows the
 //      window for a concurrent HubSpot/Zapier change but is NOT an atomic lock: a change made
 //      after this final read (e.g. a posting Zap that was already running) is not prevented.
+//   6. The server never moves the ticket. A HubSpot workflow moves it to Customer Canceled when
+//      Cancellation Status becomes "completed".
 //
 // HTTP contract: authenticated, handled business outcomes return 200 with `result` and
 // `nextAction` ('none' | 'retry_later' | 'staff_task'). 400 = malformed request, 401 = bad secret,
@@ -168,7 +170,7 @@ function carrierSentence(c) {
 }
 
 /** Overall result for staff and Zapier. Pure. */
-export function buildCancellationOutcome(payment, listing, carrier, { stageConfigured }) {
+export function buildCancellationOutcome(payment, listing, carrier) {
   const paymentSettled = PAYMENT_SETTLED.has(payment.outcome);
   const readyToClose = paymentSettled && listing.outcome === 'no_listing' && carrier.outcome === 'carrier_not_assigned';
   const retryable = PAYMENT_RETRYABLE.has(payment.outcome);
@@ -176,12 +178,9 @@ export function buildCancellationOutcome(payment, listing, carrier, { stageConfi
 
   let cancellationStatus;
   let lead;
-  if (readyToClose && stageConfigured) {
+  if (readyToClose) {
     cancellationStatus = 'completed';
-    lead = 'Cancellation complete. The ticket was moved to Customer Canceled.';
-  } else if (readyToClose) {
-    cancellationStatus = 'action_required';
-    lead = 'Payment, listing and carrier checks are done, but the automatic stage move is not configured; move the ticket to Customer Canceled.';
+    lead = 'Cancellation complete. The ticket will move to Customer Canceled.';
   } else if (retryable && othersSettled) {
     cancellationStatus = 'in_progress';
     lead = 'Cancellation is in progress.';
@@ -282,22 +281,24 @@ export async function processCancellationRequest({ referenceId, ticketId }) {
 
   const common = { referenceId, ticketId: ticket.id, paymentResult: payment.outcome, holdReleased: HOLD_GONE.has(payment.outcome), refundReviewRequired: payment.outcome === 'refund_review_required' };
 
-  // Already completed by this system on an earlier request: nothing to move again.
-  if (record?.cancellation_status === 'completed' && config.customerCanceledStageId && str(ticket.properties.hs_pipeline_stage) === config.customerCanceledStageId) {
+  // Already completed and confirmed in HubSpot on an earlier request. Not re-assessed: the
+  // workflow will have moved the ticket to Customer Canceled (a stage that reads as "unknown"),
+  // and a completed cancellation must not be overwritten.
+  if (record?.cancellation_status === 'completed' && record?.hubspot_synced_at) {
     return handled('cancellation_completed', 'none', {
       ...common, cancellationStatus: 'completed', listingResult: record.listing_outcome, carrierResult: 'carrier_not_assigned',
-      ticketMovedToCustomerCanceled: true, message: 'Cancellation was already completed; nothing further was changed.',
+      message: 'Cancellation was already completed; nothing further was changed.',
     });
   }
 
   // 4. Posting/listing and carrier, from the ticket as read on this request.
   let listing = assessListingState(ticket.properties, config);
   let carrier = assessCarrierState(ticket.properties, config, await getCurrentTrackingStatus(referenceId));
-  let outcome = buildCancellationOutcome(payment, listing, carrier, { stageConfigured: !!config.customerCanceledStageId });
+  let outcome = buildCancellationOutcome(payment, listing, carrier);
   let finalCheckNote = null;
 
-  // 5. Final read immediately before moving the ticket (narrows, does not close, the race).
-  if (outcome.readyToClose && config.customerCanceledStageId) {
+  // 5. Final read immediately before reporting completion (narrows, does not close, the race).
+  if (outcome.readyToClose) {
     let fresh;
     try {
       fresh = await getTicketForCancellation(ticket.id, config);
@@ -305,34 +306,33 @@ export async function processCancellationRequest({ referenceId, ticketId }) {
       console.error(`Cancellation ${referenceId}: final HubSpot read failed:`, err.message);
       return infra(502, 'hubspot_unavailable', {
         ...common, cancellationStatus: 'in_progress',
-        message: `${paymentSentence(payment)} HubSpot could not be re-read before closing the ticket, so it was not moved. Retrying is safe and repeats no payment action.`,
+        message: `${paymentSentence(payment)} HubSpot could not be re-read before completing the cancellation, so it was not marked complete. Retrying is safe and repeats no payment action.`,
       });
     }
     listing = assessListingState(fresh.properties, config);
     carrier = assessCarrierState(fresh.properties, config, await getCurrentTrackingStatus(referenceId));
-    outcome = buildCancellationOutcome(payment, listing, carrier, { stageConfigured: true });
+    outcome = buildCancellationOutcome(payment, listing, carrier);
     const changes = [];
     if (str(fresh.properties.quote_number).toUpperCase() !== referenceId) changes.push('Quote Number changed');
     if (fresh.properties[config.requestProperty] !== cancelValue) changes.push(`Cancellation Request is no longer "${config.cancelLabel}"`);
     if (str(fresh.properties.hs_pipeline_stage) !== str(ticket.properties.hs_pipeline_stage)) changes.push('the ticket stage changed');
     if (changes.length && outcome.readyToClose) {
       outcome = { ...outcome, readyToClose: false, cancellationStatus: 'action_required' };
-      finalCheckNote = `The ticket changed while the cancellation was processed (${changes.join('; ')}), so it was not moved.`;
+      finalCheckNote = `The ticket changed while the cancellation was processed (${changes.join('; ')}), so it was not marked complete.`;
       outcome.message = `Cancellation needs attention before it can be completed. ${finalCheckNote} ${paymentSentence(payment)}`;
     }
   }
 
-  // 6. HubSpot result (and the stage move when everything is settled).
-  const moveToStageId = outcome.readyToClose ? config.customerCanceledStageId : null;
+  // 6. HubSpot result. "completed" here is what triggers the HubSpot workflow that moves the
+  // ticket to Customer Canceled; the server itself never changes the stage.
   const written = await writeCancellationOutcome(ticket.id, referenceId, {
     cancellationStatus: outcome.cancellationStatus,
     message: outcome.message,
     cardHoldStatus: outcome.cardHoldStatus,
-    moveToStageId,
   });
-  const ticketMoved = !!(moveToStageId && written.stageMoved);
-  const hubspotOk = written.propertiesWritten && (!moveToStageId || written.stageMoved);
-  const cancellationStatus = outcome.cancellationStatus === 'completed' && !ticketMoved ? 'in_progress' : outcome.cancellationStatus;
+  const hubspotOk = written.propertiesWritten;
+  // Not recorded as completed unless HubSpot actually shows it, so a retry re-checks everything.
+  const cancellationStatus = !hubspotOk && outcome.cancellationStatus === 'completed' ? 'in_progress' : outcome.cancellationStatus;
 
   try {
     await saveCancellationProgress(referenceId, {
@@ -351,7 +351,6 @@ export async function processCancellationRequest({ referenceId, ticketId }) {
     cancellationStatus,
     listingResult: listing.outcome,
     carrierResult: carrier.outcome,
-    ticketMovedToCustomerCanceled: ticketMoved,
     message: outcome.message,
   };
   if (!hubspotOk) {

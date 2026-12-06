@@ -21,23 +21,22 @@ process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_only';
 process.env.HUBSPOT_CAPTURE_WEBHOOK_SECRET = 'capture-secret-test-only';
 process.env.HUBSPOT_CANCELLATION_WEBHOOK_SECRET = 'cancel-secret-test-only';
 process.env.BOOKING_LINK_SECRET = 'booking-link-secret-test-only';
-const BASE_ENV = {
-  HUBSPOT_CANCELLATION_REQUEST_PROPERTY: 'test_cancellation_request',
-  HUBSPOT_CANCELLATION_CANCEL_LABEL: 'Cancel',
-  HUBSPOT_CD_LISTING_ID_PROPERTY: 'test_cd_listing_id',
-  HUBSPOT_CD_POSTING_STATUS_PROPERTY: 'test_cd_posting_status',
-  HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES: 'test_not_posted',
-  HUBSPOT_CUSTOMER_CANCELED_STAGE_ID: 'test_stage_customer_canceled',
-  HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS: 'test_stage_quote,test_stage_booked',
-  HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS: 'test_stage_assigned,test_stage_dispatched,test_stage_in_transit,test_stage_delivered',
-  HUBSPOT_CARRIER_ASSIGNMENT_FIELDS: JSON.stringify([
-    { property: 'test_carrier_confirmed', type: 'boolean', blank: 'not_assigned' },
-    { property: 'test_carrier_assignment_status', type: 'enumeration', assigned: ['test_assigned'], notAssigned: ['test_not_assigned'] },
-  ]),
-};
+// No HubSpot name/stage overrides: the VERIFIED defaults in utils/hubspotTickets.js are used.
+const CONFIG_VARS = [
+  'HUBSPOT_CANCELLATION_REQUEST_PROPERTY', 'HUBSPOT_CANCELLATION_CANCEL_LABEL', 'HUBSPOT_CD_LISTING_ID_PROPERTY',
+  'HUBSPOT_CD_POSTING_STATUS_PROPERTY', 'HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES', 'HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS',
+  'HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS', 'HUBSPOT_CARRIER_ASSIGNMENT_FIELDS',
+];
 function resetEnv() {
-  for (const k of Object.keys(BASE_ENV)) process.env[k] = BASE_ENV[k];
+  for (const k of CONFIG_VARS) delete process.env[k];
 }
+// Verified "Road America - Lead Intake" stage ids.
+const STAGE = {
+  quoteSent: '1130078584', invoicePaid: '1130078588', postedToLoadBoard: '1232239133',
+  assignedDispatched: '1130078589', pickedUp: '1232265531', delivered: '1130078590',
+  followUp: '1130078585', deadLead: '1152634548', customerCanceled: '1264213000', ticketClosed: '1129719715',
+  otherPipelineAssigned: '1283142502',
+};
 resetEnv();
 
 // ---------- in-memory database ----------
@@ -140,7 +139,7 @@ const fakeStripe = {
 const stripeActions = () => stripeCalls.filter((c) => c[0] === 'cancel' || c[0] === 'capture' || c[0] === 'session.expire');
 
 // ---------- simulated HubSpot ----------
-const CANCEL_VALUE = 'test_cancel_internal';
+const CANCEL_VALUE = 'Cancel';
 const tickets = new Map();
 const hubspot = [];
 const writes = [];
@@ -183,17 +182,17 @@ mock.module('../utils/hubspotTickets.js', {
       return { id, properties: { ...tickets.get(id) } };
     },
     async getTicketOptionValueByLabel(prop, label) {
-      if (prop === process.env.HUBSPOT_CANCELLATION_REQUEST_PROPERTY && label === 'Cancel') return CANCEL_VALUE;
+      if (prop === 'cancellation_request' && label === 'Cancel') return CANCEL_VALUE;
       throw new Error(`no option ${label}`);
     },
     async writeCancellationOutcome(ticketId, ref, outcome) {
       writes.push({ ticketId, ref, ...outcome });
-      if (sw.hubspotWriteDown) return { propertiesWritten: false, stageMoved: false };
+      if (sw.hubspotWriteDown) return { propertiesWritten: false };
       const t = tickets.get(ticketId);
       if (outcome.cardHoldStatus) t.customer_card_hold_status = outcome.cardHoldStatus;
       t.cancellation_status = outcome.cancellationStatus;
-      if (outcome.moveToStageId) t.hs_pipeline_stage = outcome.moveToStageId;
-      return { propertiesWritten: true, stageMoved: !!outcome.moveToStageId };
+      t.cancellation_result = outcome.message;
+      return { propertiesWritten: true };
     },
   },
 });
@@ -217,17 +216,15 @@ after(() => server.close());
 // ---------- helpers ----------
 const REF = 'RA-100400';
 const TICKET = '9001';
-const REQ = () => process.env.HUBSPOT_CANCELLATION_REQUEST_PROPERTY;
+const REQ = () => 'cancellation_request';
 function seedTicket(props = {}) {
   tickets.set(TICKET, {
     quote_number: REF,
-    [BASE_ENV.HUBSPOT_CANCELLATION_REQUEST_PROPERTY]: CANCEL_VALUE,
-    test_cd_listing_id: '',
-    test_cd_posting_status: 'test_not_posted',
-    test_carrier_confirmed: 'false',
-    test_carrier_assignment_status: 'test_not_assigned',
+    cancellation_request: CANCEL_VALUE,
+    central_dispatch_listing_id: '',
+    central_dispatch_posting_status: 'Not Posted',
     customer_card_hold_status: 'Authorized',
-    hs_pipeline_stage: 'test_stage_booked',
+    hs_pipeline_stage: STAGE.invoicePaid,
     ...props,
   });
 }
@@ -263,9 +260,11 @@ async function deliverWebhook(type, object) {
 const row = (id) => db.payment_authorizations.find((r) => r.id === id);
 const cancellation = () => db.booking_cancellations.find((c) => c.reference_id === REF);
 const ticket = () => tickets.get(TICKET);
+// "Not completed": the backend never reported Completed (so the HubSpot workflow would not move it).
 const notMoved = (res) => {
-  assert.equal(res.body.ticketMovedToCustomerCanceled, false);
-  assert.notEqual(ticket().hs_pipeline_stage, 'test_stage_customer_canceled');
+  assert.notEqual(res.body.result, 'cancellation_completed');
+  assert.notEqual(res.body.cancellationStatus, 'completed');
+  assert.notEqual(ticket().cancellation_status, 'completed');
 };
 
 beforeEach(() => {
@@ -278,7 +277,7 @@ beforeEach(() => {
 
 // ---------- scenarios ----------
 describe('cancellation: payment hold release', () => {
-  test('uncaptured hold is released once, booking completes and moves to Customer Canceled', async () => {
+  test('uncaptured hold is released once; Cancellation Status = completed; the server never moves the stage', async () => {
     seedQuote(); seedTicket(); const a = seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.status, 200);
@@ -287,14 +286,17 @@ describe('cancellation: payment hold release', () => {
     assert.equal(res.body.paymentResult, 'hold_released');
     assert.equal(res.body.listingResult, 'no_listing');
     assert.equal(res.body.carrierResult, 'carrier_not_assigned');
-    assert.equal(res.body.ticketMovedToCustomerCanceled, true);
+    assert.equal(res.body.cancellationStatus, 'completed');
+    assert.equal(res.body.ticketMovedToCustomerCanceled, undefined, 'no stage field: the workflow moves the ticket');
     assert.match(res.body.message, /\$1,850\.00 was released/);
     assert.equal(pis.get('pi_1').cancellation_reason, 'requested_by_customer');
     assert.deepEqual(stripeActions(), [['cancel', 'pi_1', `cancel_${a.id}`]]);
     assert.equal(row(a.id).status, 'canceled');
     assert.equal(ticket().customer_card_hold_status, 'Not Authorized');
-    assert.equal(ticket().hs_pipeline_stage, 'test_stage_customer_canceled');
-    assert.equal(ticketReads, 2, 'first read + final read before the move');
+    assert.equal(ticket().cancellation_status, 'completed');
+    assert.equal(ticket().hs_pipeline_stage, STAGE.invoicePaid, 'stage untouched by the server');
+    assert.ok(writes.every((w) => !('moveToStageId' in w) && !('hs_pipeline_stage' in w)));
+    assert.equal(ticketReads, 2, 'first read + final read before reporting completed');
     await deliverWebhook('payment_intent.canceled', pis.get('pi_1'));
     assert.equal(db.booking_details[0].status, 'payment_authorized', 'canceled booking not reopened for payment');
   });
@@ -383,9 +385,10 @@ describe('cancellation: payment hold release', () => {
 });
 
 describe('cancellation: duplicates, races and uncertain results', () => {
-  test('duplicate request after completion: no Stripe call, no second stage move', async () => {
+  test('duplicate request after completion (workflow already moved the ticket): stays completed, nothing written', async () => {
     seedQuote(); seedTicket(); seedAuthorization();
     await requestCancellation();
+    ticket().hs_pipeline_stage = STAGE.customerCanceled; // what the HubSpot workflow does next
     const calls = stripeCalls.length; const w = writes.length;
     const second = await requestCancellation();
     assert.equal(second.status, 200);
@@ -476,7 +479,7 @@ describe('cancellation: duplicates, races and uncertain results', () => {
     assert.equal(first.body.result, 'hubspot_sync_failed');
     assert.equal(first.body.paymentResult, 'hold_released');
     assert.equal(row(a.id).status, 'canceled');
-    assert.equal(ticket().hs_pipeline_stage, 'test_stage_booked', 'stage not moved when the result could not be written');
+    assert.notEqual(cancellation().cancellation_status, 'completed', 'not recorded as completed when HubSpot was not updated');
     sw.hubspotWriteDown = false;
     const before = stripeCalls.length;
     const retry = await requestCancellation();
@@ -491,9 +494,9 @@ describe('cancellation: duplicates, races and uncertain results', () => {
     assert.equal(first.status, 502);
     assert.equal(first.body.paymentResult, 'hold_released');
     // Meanwhile a (test-only) listing id lands and the ticket moves to a carrier-assigned stage.
-    ticket().test_cd_listing_id = 'CD-TEST-0001';
-    ticket().test_cd_posting_status = 'test_posted';
-    ticket().hs_pipeline_stage = 'test_stage_dispatched';
+    ticket().central_dispatch_listing_id = 'CD-TEST-0001';
+    ticket().central_dispatch_posting_status = 'Posted';
+    ticket().hs_pipeline_stage = STAGE.assignedDispatched;
     sw.hubspotWriteDown = false;
     const before = stripeCalls.length;
     const retry = await requestCancellation();
@@ -506,15 +509,15 @@ describe('cancellation: duplicates, races and uncertain results', () => {
     assert.equal(stripeCalls.length, before, 'no Stripe call on retry');
     assert.equal(pis.get('pi_1').cancelCount, 1);
     assert.equal(row(a.id).status, 'canceled');
-    assert.equal(ticket().hs_pipeline_stage, 'test_stage_dispatched', 'not moved');
-    assert.equal(ticket().test_cd_listing_id, 'CD-TEST-0001', 'Listing ID untouched');
+    notMoved(retry);
+    assert.equal(ticket().central_dispatch_listing_id, 'CD-TEST-0001', 'Listing ID untouched');
   });
 });
 
 describe('cancellation: final read before moving the ticket', () => {
   test('posting starts between the first and final read: not moved', async () => {
     seedQuote(); seedTicket(); seedAuthorization();
-    sw.onTicketRead = (n, t) => { if (n === 2) t.test_cd_posting_status = 'test_posting'; };
+    sw.onTicketRead = (n, t) => { if (n === 2) t.central_dispatch_posting_status = 'Posting'; };
     const res = await requestCancellation();
     assert.equal(res.body.result, 'action_required');
     assert.equal(res.body.listingResult, 'posting_unresolved');
@@ -524,7 +527,7 @@ describe('cancellation: final read before moving the ticket', () => {
 
   test('stage changes between reads: not moved, explained', async () => {
     seedQuote(); seedTicket(); seedAuthorization();
-    sw.onTicketRead = (n, t) => { if (n === 2) t.hs_pipeline_stage = 'test_stage_quote'; };
+    sw.onTicketRead = (n, t) => { if (n === 2) t.hs_pipeline_stage = STAGE.quoteSent; };
     const res = await requestCancellation();
     assert.equal(res.body.result, 'action_required');
     assert.match(res.body.message, /the ticket stage changed/);
@@ -533,7 +536,7 @@ describe('cancellation: final read before moving the ticket', () => {
 
   test('Cancel is withdrawn between reads: not moved', async () => {
     seedQuote(); seedTicket(); seedAuthorization();
-    sw.onTicketRead = (n, t) => { if (n === 2) t[REQ()] = 'test_not_requested'; };
+    sw.onTicketRead = (n, t) => { if (n === 2) t[REQ()] = 'Not Requested'; };
     const res = await requestCancellation();
     assert.match(res.body.message, /no longer "Cancel"/);
     notMoved(res);
@@ -546,17 +549,17 @@ describe('cancellation: final read before moving the ticket', () => {
     assert.equal(res.status, 502);
     assert.equal(res.body.result, 'hubspot_unavailable');
     assert.equal(res.body.paymentResult, 'hold_released');
-    assert.equal(ticket().hs_pipeline_stage, 'test_stage_booked');
+    notMoved(res);
   });
 });
 
 describe('cancellation: Central Dispatch posting state', () => {
   for (const [label, props] of [
-    ['blank posting status', { test_cd_posting_status: '' }],
-    ['Posting', { test_cd_posting_status: 'test_posting' }],
-    ['Posted without a Listing ID', { test_cd_posting_status: 'test_posted' }],
-    ['Failed', { test_cd_posting_status: 'test_failed' }],
-    ['unknown value', { test_cd_posting_status: 'test_something_else' }],
+    ['blank posting status', { central_dispatch_posting_status: '' }],
+    ['Posting', { central_dispatch_posting_status: 'Posting' }],
+    ['Posted without a Listing ID', { central_dispatch_posting_status: 'Posted' }],
+    ['Failed', { central_dispatch_posting_status: 'Failed' }],
+    ['unknown value', { central_dispatch_posting_status: 'Something Else' }],
   ]) {
     test(`${label}: unresolved, hold still released, not moved`, async () => {
       seedQuote(); seedTicket(props); seedAuthorization();
@@ -571,19 +574,19 @@ describe('cancellation: Central Dispatch posting state', () => {
   }
 
   test('Listing ID recorded: removal required on every request; Listing ID never written', async () => {
-    seedQuote(); seedTicket({ test_cd_listing_id: 'CD-TEST-0002', test_cd_posting_status: 'test_posted' }); seedAuthorization();
+    seedQuote(); seedTicket({ central_dispatch_listing_id: 'CD-TEST-0002', central_dispatch_posting_status: 'Posted' }); seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.body.listingResult, 'listing_removal_required');
     notMoved(res);
     const again = await requestCancellation();
     assert.equal(again.body.listingResult, 'listing_removal_required');
     notMoved(again);
-    assert.equal(ticket().test_cd_listing_id, 'CD-TEST-0002');
-    assert.ok(writes.every((w) => !('test_cd_listing_id' in w)));
+    assert.equal(ticket().central_dispatch_listing_id, 'CD-TEST-0002');
+    assert.ok(writes.every((w) => !('central_dispatch_listing_id' in w)));
   });
 
   test('"Not Posted" value not configured: unknown, never completes', async () => {
-    delete process.env.HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES;
+    process.env.HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES = ''; // explicitly disabled
     seedQuote(); seedTicket(); seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.body.listingResult, 'listing_state_unknown');
@@ -597,6 +600,52 @@ describe('cancellation: Central Dispatch posting state', () => {
       assert.equal(assessListingState({ id: '', ps }, cfg).outcome, 'posting_unresolved', ps);
     }
     assert.equal(assessListingState({ id: '313', ps: 'np' }, cfg).outcome, 'listing_removal_required');
+  });
+});
+
+describe('cancellation: verified HubSpot configuration', () => {
+  test('defaults are the verified portal values; empty env disables, never falls back silently', () => {
+    const c = realHubspot.getCancellationConfig({});
+    assert.equal(c.requestProperty, 'cancellation_request');
+    assert.equal(c.listingIdProperty, 'central_dispatch_listing_id');
+    assert.equal(c.postingStatusProperty, 'central_dispatch_posting_status');
+    assert.deepEqual(c.postingNeverPostedValues, ['Not Posted']);
+    assert.deepEqual(c.carrierAssignedStageIds, [STAGE.assignedDispatched, STAGE.pickedUp, STAGE.delivered]);
+    assert.ok(c.preAssignmentStageIds.includes(STAGE.invoicePaid));
+    assert.equal(c.customerCanceledStageId, undefined, 'no stage-move configuration');
+    const off = realHubspot.getCancellationConfig({ HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES: '', HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS: '' });
+    assert.deepEqual(off.postingNeverPostedValues, []);
+    assert.deepEqual(off.preAssignmentStageIds, []);
+    assert.equal(realHubspot.CANCELLATION_STATUS_VALUES.completed, 'completed');
+  });
+
+  test('Lead Intake stages: before assignment / assigned and later / unknown', () => {
+    const c = realHubspot.getCancellationConfig({});
+    const at = (stage) => assessCarrierState({ hs_pipeline_stage: stage }, c, null).outcome;
+    for (const s of ['1129719714', STAGE.quoteSent, '1130078586', '1331037006', '1130078587', STAGE.invoicePaid, STAGE.postedToLoadBoard]) {
+      assert.equal(at(s), 'carrier_not_assigned', s);
+    }
+    for (const s of [STAGE.assignedDispatched, STAGE.pickedUp, STAGE.delivered]) assert.equal(at(s), 'carrier_cancellation_required', s);
+    for (const s of [STAGE.followUp, STAGE.deadLead, STAGE.customerCanceled, STAGE.ticketClosed, STAGE.otherPipelineAssigned, '']) {
+      assert.equal(at(s), 'carrier_state_unknown', s || 'blank');
+    }
+  });
+
+  test('Posted to load board with a recorded Listing ID is not completed (listing removal required)', async () => {
+    seedQuote(); seedTicket({ hs_pipeline_stage: STAGE.postedToLoadBoard, central_dispatch_listing_id: 'CD-TEST-0003', central_dispatch_posting_status: 'Posted' });
+    seedAuthorization();
+    const res = await requestCancellation();
+    assert.equal(res.body.carrierResult, 'carrier_not_assigned');
+    assert.equal(res.body.listingResult, 'listing_removal_required');
+    notMoved(res);
+  });
+
+  test('Follow-Up stage (unclassified) is not completed', async () => {
+    seedQuote(); seedTicket({ hs_pipeline_stage: STAGE.followUp }); seedAuthorization();
+    const res = await requestCancellation();
+    assert.equal(res.body.carrierResult, 'carrier_state_unknown');
+    assert.equal(res.body.paymentResult, 'hold_released');
+    notMoved(res);
   });
 });
 
@@ -648,7 +697,7 @@ describe('cancellation: carrier assignment', () => {
   });
 
   test('assigned/dispatched stage via HTTP: hold released, carrier task, not moved', async () => {
-    seedQuote(); seedTicket({ hs_pipeline_stage: 'test_stage_assigned' }); seedAuthorization();
+    seedQuote(); seedTicket({ hs_pipeline_stage: STAGE.assignedDispatched }); seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.body.carrierResult, 'carrier_cancellation_required');
     assert.equal(res.body.paymentResult, 'hold_released');
@@ -665,7 +714,7 @@ describe('cancellation: carrier assignment', () => {
   });
 
   test('ticket already moved to Customer Canceled outside this system: not treated as completed', async () => {
-    seedQuote(); seedTicket({ hs_pipeline_stage: 'test_stage_customer_canceled' }); seedAuthorization();
+    seedQuote(); seedTicket({ hs_pipeline_stage: STAGE.customerCanceled }); seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.body.paymentResult, 'hold_released', 'the hold is still released');
     assert.equal(res.body.carrierResult, 'carrier_state_unknown');
@@ -696,7 +745,7 @@ describe('cancellation: request validation and contract', () => {
   });
 
   test('ticket not set to Cancel: 200 none; after a recorded cancellation: staff_task', async () => {
-    seedQuote(); seedTicket({ [BASE_ENV.HUBSPOT_CANCELLATION_REQUEST_PROPERTY]: 'test_not_requested' }); seedAuthorization();
+    seedQuote(); seedTicket({ cancellation_request: 'Not Requested' }); seedAuthorization();
     const res = await requestCancellation();
     assert.equal(res.status, 200);
     assert.equal(res.body.result, 'cancellation_not_requested');
