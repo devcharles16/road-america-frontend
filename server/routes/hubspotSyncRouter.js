@@ -363,10 +363,12 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
  * authorization rows and the PaymentIntent — is read server-side (HubSpot, Supabase, Stripe).
  * Safe to repeat: see utils/cancellationFlow.js.
  *
- * Responses carry `result`, `cancellationStatus`, `paymentResult`, `listingResult` and a
- * staff-readable `message`. HTTP 200 = handled (completed or needs staff action); 409 with
- * result "retry_later" = not finished yet, safe to replay; 502 = HubSpot read/write failed,
- * safe to replay; 4xx otherwise = nothing was changed.
+ * Responses carry `result`, `nextAction` ('none' | 'retry_later' | 'staff_task') and a
+ * staff-readable `message` (plus payment/listing/carrier results once processed).
+ * 200 = authenticated, handled business outcome (completed, action_required, retry_later, or a
+ * request staff must correct); 400 = malformed request; 401 = bad secret; 5xx = infrastructure
+ * or configuration failure (replaying is safe; no payment action is ever repeated).
+ * See CANCELLATION_SETUP.md for the result-to-action table.
  */
 router.post('/hubspot-cancellation-request', requireCancellationWebhookSecret, async (req, res) => {
   const referenceId = safeUpper(req.body?.quote_number);

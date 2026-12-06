@@ -1,5 +1,8 @@
 -- Booking cancellation (HubSpot "Cancellation Request" = Cancel) and payment-hold release.
--- Run after payment_authorizations_capture.sql. Rollback: booking_cancellations_rollback.sql.
+-- Run after payment_authorizations_capture.sql, and BEFORE deploying the server code that uses it
+-- (that code calls begin_capture_unless_canceled() for every capture).
+-- Rollback: redeploy the previous code; no database change is needed (everything here is
+-- additive). Optional cleanup afterwards: booking_cancellations_cleanup_optional.sql.
 --
 -- What this adds:
 --   1. public.booking_cancellations — one row per reference that staff asked to cancel. Its
