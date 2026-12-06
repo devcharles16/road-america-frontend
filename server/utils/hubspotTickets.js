@@ -444,6 +444,7 @@ const CAPTURE_STATUS_LABELS = {
   no_active_authorization: 'Failed',
   // Refused before any Stripe call; the reason is written to Capture Error.
   assignment_not_confirmed: 'Failed',
+  cancellation_requested: 'Failed',
 };
 
 async function setCaptureProperties(ticketId, { result, amountCents, capturedAt, error }) {
@@ -463,6 +464,99 @@ async function setCaptureProperties(ticketId, { result, amountCents, capturedAt,
   if (!res.ok) {
     throw new Error(`HubSpot ticket update failed (${res.status}): ${await res.text()}`);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Booking cancellation (HubSpot "Cancellation Request" = Cancel).
+//
+// HubSpot names not already used by this file come from explicit configuration, never guessed:
+//   HUBSPOT_CANCELLATION_REQUEST_PROPERTY  internal name of "Cancellation Request" (required)
+//   HUBSPOT_CANCELLATION_CANCEL_LABEL      option LABEL meaning cancel (default "Cancel"); its
+//                                          internal value is looked up from HubSpot
+//   HUBSPOT_CD_LISTING_ID_PROPERTY         internal name of the Central Dispatch Listing ID
+//   HUBSPOT_CD_LISTING_REMOVED_PROPERTY    optional checkbox: staff confirmed the listing was
+//                                          removed in Central Dispatch (Listing ID is preserved)
+//   HUBSPOT_CD_POSTING_STATUS_PROPERTY     optional: posting status property
+//   HUBSPOT_CD_POSTING_IDLE_VALUES         comma-separated internal values of that property that
+//                                          mean no posting is in progress (empty always counts)
+//   HUBSPOT_CUSTOMER_CANCELED_STAGE_ID     internal id of the "Customer Canceled" ticket stage
+// Result properties written by this flow (to be created in HubSpot with these internal names):
+export const CANCELLATION_STATUS_PROPERTY = 'cancellation_status'; // dropdown
+export const CANCELLATION_RESULT_PROPERTY = 'cancellation_result'; // multi-line text
+export const CANCELLATION_STATUS_VALUES = { in_progress: 'in_progress', action_required: 'action_required', completed: 'completed' };
+
+export function getCancellationConfig(env = process.env) {
+  const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return {
+    requestProperty: env.HUBSPOT_CANCELLATION_REQUEST_PROPERTY?.trim() || null,
+    cancelLabel: env.HUBSPOT_CANCELLATION_CANCEL_LABEL?.trim() || 'Cancel',
+    listingIdProperty: env.HUBSPOT_CD_LISTING_ID_PROPERTY?.trim() || null,
+    listingRemovedProperty: env.HUBSPOT_CD_LISTING_REMOVED_PROPERTY?.trim() || null,
+    postingStatusProperty: env.HUBSPOT_CD_POSTING_STATUS_PROPERTY?.trim() || null,
+    postingIdleValues: list(env.HUBSPOT_CD_POSTING_IDLE_VALUES),
+    customerCanceledStageId: env.HUBSPOT_CUSTOMER_CANCELED_STAGE_ID?.trim() || null,
+  };
+}
+
+/** Ticket id for a reference only when exactly one ticket has that Quote Number. */
+export async function findUniqueTicketIdForReference(referenceId) {
+  return findTicketIdByQuoteNumber(referenceId);
+}
+
+/**
+ * Reads the ticket's current values directly from HubSpot (never from the Zap payload).
+ * Throws on any failure: the caller must not act without confirmed ticket data.
+ */
+export async function getTicketForCancellation(ticketId, config = getCancellationConfig()) {
+  const names = [
+    QUOTE_NUMBER_PROPERTY,
+    CUSTOMER_CARD_HOLD_STATUS_PROPERTY,
+    'hs_pipeline_stage',
+    config.requestProperty,
+    config.listingIdProperty,
+    config.listingRemovedProperty,
+    config.postingStatusProperty,
+  ].filter(Boolean);
+  const res = await fetchWithTimeout(
+    `${HUBSPOT_API_BASE}/crm/v3/objects/tickets/${encodeURIComponent(ticketId)}?properties=${names.map(encodeURIComponent).join(',')}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${getToken()}` } }
+  );
+  if (!res.ok) throw new Error(`HubSpot ticket read failed for ${ticketId} (HTTP ${res.status})`);
+  const data = await res.json();
+  return { id: String(data.id), properties: data.properties || {} };
+}
+
+const optionValueCache = new Map();
+/** Internal value of the option with this exact label on a ticket property (cached). Throws if absent. */
+export async function getTicketOptionValueByLabel(propertyName, label) {
+  const key = `${propertyName}\u0000${label}`;
+  if (optionValueCache.has(key)) return optionValueCache.get(key);
+  const res = await fetchWithTimeout(`${HUBSPOT_API_BASE}/crm/v3/properties/tickets/${encodeURIComponent(propertyName)}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error(`HubSpot property lookup failed for ${propertyName} (HTTP ${res.status})`);
+  const data = await res.json();
+  const option = (data.options || []).find((o) => o.label === label);
+  if (!option) throw new Error(`No option labeled "${label}" on ticket property ${propertyName}.`);
+  optionValueCache.set(key, option.value);
+  return option.value;
+}
+
+/**
+ * Writes the cancellation result to the ticket. Never throws; returns what succeeded so the
+ * caller can report it. Properties and the stage move are separate PATCHes, so a missing result
+ * property can never block (or fake) the stage move, and vice versa.
+ */
+export async function writeCancellationOutcome(ticketId, referenceId, { cancellationStatus, message, cardHoldStatus, moveToStageId }) {
+  const properties = {
+    [CANCELLATION_STATUS_PROPERTY]: CANCELLATION_STATUS_VALUES[cancellationStatus],
+    [CANCELLATION_RESULT_PROPERTY]: message,
+  };
+  if (cardHoldStatus) properties[CUSTOMER_CARD_HOLD_STATUS_PROPERTY] = cardHoldStatus;
+  const propertiesWritten = await patchPropertiesSafely(ticketId, referenceId, properties);
+  const stageMoved = moveToStageId ? await patchPropertiesSafely(ticketId, referenceId, { hs_pipeline_stage: moveToStageId }) : false;
+  return { propertiesWritten, stageMoved };
 }
 
 /**
