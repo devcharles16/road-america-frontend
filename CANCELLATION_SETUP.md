@@ -23,6 +23,60 @@ moves it to Customer Canceled when Cancellation Status becomes `completed`.
    `set ra.previous_code_deployed = 'confirmed';`. It also refuses while any payment row is
    mid-cancellation.
 
+## Release steps (each one needs approval; nothing here has been run)
+
+1. **Secret.** Put the same `HUBSPOT_CANCELLATION_WEBHOOK_SECRET` value in Render (Environment,
+   save **without** deploying) and in the Zap's POST action header `X-Webhook-Secret`. The value
+   lives only in a local file outside the repo and is copied with the clipboard, never pasted
+   into chat or committed.
+2. **Migration.** Run `booking_cancellations_setup.sql` in the Supabase SQL editor. It is
+   additive, and the code currently deployed is unaffected by it.
+3. **End-to-end test (Stripe TEST mode).** Run it against the migrated database before
+   deploying, as described below.
+4. **Merge the PR.** Render auto-deploys `main`.
+5. **After deploy:** `GET /` is healthy. A capture request for a non-existent RA number returns
+   the same result as before. Use the Zap's "Test step" only with the test ticket.
+6. **Turn on** the HubSpot workflow "Road America – Complete Cancellation", then publish the
+   cancellation Zap. Do **not** enable Zapier Autoreplay.
+
+Rollback: redeploy the previous commit. Leave the migration in place.
+
+## End-to-end test (Stripe TEST mode, local branch server)
+
+This test runs the branch server on `localhost:4000` with a Stripe **test** key. Supabase and
+HubSpot are the real ones, so it uses only one dedicated test quote: an RA number, plus a
+matching Lead Intake ticket with an internal email address, at a stage before carrier
+assignment, with Posting Status `Not Posted` and no Listing ID. No live payments are involved.
+The server refuses to start with a key that isn't a test key.
+
+Prerequisites:
+- the migration has been run;
+- a Stripe test-mode secret key;
+- the Stripe CLI (`stripe listen`).
+
+Steps:
+1. Run `stripe listen --forward-to localhost:4000/api/stripe/webhook` and keep its `whsec_` value.
+2. Run `start-e2e-server.ps1`. It asks for the test key and the `whsec_` value without echoing
+   them.
+3. Load the helpers with `. .\e2e-requests.ps1`, then run `New-TestBookingLink RA-#####`. Open the
+   link, book, and pay with the test card `4242 4242 4242 4242`. Expected:
+   - the `payment_authorizations` row is `authorized`;
+   - the ticket's Card Hold Status is `Authorized`.
+4. On the test ticket, set Cancellation Request = Cancel. Then run
+   `Send-Cancellation RA-##### <ticketId>`. Expected:
+   - 200, `cancellation_completed`, `paymentResult: hold_released`;
+   - the Stripe test PaymentIntent is `canceled`;
+   - the row is `canceled`;
+   - a `booking_cancellations` row exists;
+   - on the ticket, Cancellation Status is `completed`, Card Hold Status is `Not Authorized`,
+     and the stage is unchanged (the workflow is OFF).
+5. Run `Send-Cancellation` again. It returns the same result, and Stripe shows no new cancel
+   call.
+6. Run `Send-CaptureRequest RA-##### <ticketId>`. It returns 409 `cancellation_requested`, and
+   nothing is captured. Opening the booking link again refuses a new checkout.
+
+The positive capture path (the existing behavior) is covered by `paymentLifecycle.test.js`.
+
 ## Configuration
 
 The HubSpot values were **verified read-only in the Road America portal on 2026-12-06** (ticket
