@@ -47,23 +47,34 @@ This test runs the branch server on `localhost:4000` with a Stripe **test** key.
 HubSpot are the real ones, so it uses only one dedicated test quote: an RA number, plus a
 matching Lead Intake ticket with an internal email address, at a stage before carrier
 assignment, with Posting Status `Not Posted` and no Listing ID. No live payments are involved.
-The server refuses to start with a key that isn't a test key.
+**Isolation.** The launcher refuses to start unless all of these hold:
+- the key is a test key;
+- the key's Stripe environment has **no enabled webhook endpoint off this machine**. Its events
+  then reach only the local Stripe CLI listener and are never sent to production. (A dedicated
+  Stripe sandbox with no endpoints is recommended.)
+- the migration is applied.
 
-Prerequisites:
-- the migration has been run;
-- a Stripe test-mode secret key;
-- the Stripe CLI (`stripe listen`).
+Production would refuse a test event even if one reached it, for two reasons: the signature is
+checked against the live signing secret, and the `livemode` check rejects test events. A test
+key cannot read or change live payments.
 
 Steps:
-1. Run `stripe listen --forward-to localhost:4000/api/stripe/webhook` and keep its `whsec_` value.
-2. Run `start-e2e-server.ps1`. It asks for the test key and the `whsec_` value without echoing
-   them.
+1. Run `node prepare-test-quote.mjs --email <internal mailbox>`. The default is a dry run; add
+   `--apply` to write. It creates:
+   - a TEST ONLY quote, approved at $1.00;
+   - its Lead Intake ticket: either the one the quote Zap creates, or one the script creates with
+     no contact;
+   - on that ticket, Posting Status = Not Posted.
+
+   It doesn't use the public form, so no reCAPTCHA check, Meta/Google events or server emails.
+2. Run `start-e2e-server.ps1`. It asks for the test key without echoing it, runs the checks above,
+   and starts the server and the Stripe CLI listener.
 3. Load the helpers with `. .\e2e-requests.ps1`, then run `New-TestBookingLink RA-#####`. Open the
    link, book, and pay with the test card `4242 4242 4242 4242`. Expected:
    - the `payment_authorizations` row is `authorized`;
    - the ticket's Card Hold Status is `Authorized`.
 4. On the test ticket, set Cancellation Request = Cancel. Then run
-   `Send-Cancellation RA-##### <ticketId>`. Expected:
+   `Send-Cancellation RA-##### <ticketId>`. Check with `Get-TestState`. Expected:
    - 200, `cancellation_completed`, `paymentResult: hold_released`;
    - the Stripe test PaymentIntent is `canceled`;
    - the row is `canceled`;

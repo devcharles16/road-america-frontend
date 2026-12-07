@@ -25,8 +25,54 @@
 
 begin;
 
+-- Fail fast instead of queueing live checkout/webhook writes behind a blocked lock. Both the
+-- constraint swap and the index rebuild briefly lock payment_authorizations (a small table).
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+
 -- ---------------------------------------------------------------------
--- 0. Pre-flight for the widened active index (same check as earlier migrations).
+-- 0a. Pre-state: refuse (changing nothing) unless the live schema is the one this was written
+-- against: the status check must not allow any value the new list would drop, and the active
+-- index must be exactly the capture-migration version (or this migration's own, on re-run).
+do $$
+declare
+  v_new text[] := array['pending', 'authorized', 'canceled', 'expired', 'failed', 'amount_mismatch',
+    'duplicate_canceled', 'capturing', 'captured', 'capture_failed', 'capture_uncertain', 'canceling', 'cancel_uncertain'];
+  v_def text;
+  v_vals text[];
+  v_idx text;
+begin
+  select pg_get_constraintdef(oid) into v_def from pg_constraint
+  where conrelid = 'public.payment_authorizations'::regclass and conname = 'payment_authorizations_status_check';
+  if v_def is null then
+    raise exception 'payment_authorizations_status_check not found; schema differs from what this migration expects. Nothing changed.';
+  end if;
+  select array_agg(t.m[1]) into v_vals from regexp_matches(v_def, '''([a-z_]+)''', 'g') as t(m);
+  if exists (select 1 from unnest(v_vals) x where x <> all (v_new)) then
+    raise exception 'The current status constraint allows values this migration would remove (%). Nothing changed.', v_def;
+  end if;
+
+  select indexdef into v_idx from pg_indexes
+  where schemaname = 'public' and indexname = 'payment_authorizations_active_reference_idx';
+  if v_idx is null or v_idx not like 'CREATE UNIQUE INDEX %' or v_idx not like '%(reference_id)%' then
+    raise exception 'Unexpected payment_authorizations_active_reference_idx (%). Nothing changed.', coalesce(v_idx, 'missing');
+  end if;
+  select array_agg(t.m[1] order by t.m[1] collate "C") into v_vals from regexp_matches(v_idx, '''([a-z_]+)''', 'g') as t(m);
+  if v_vals is distinct from array['authorized', 'capture_uncertain', 'captured', 'capturing', 'pending']
+     and v_vals is distinct from array['authorized', 'cancel_uncertain', 'canceling', 'capture_uncertain', 'captured', 'capturing', 'pending'] then
+    raise exception 'Unexpected active-reference index predicate (%). Nothing changed.', v_idx;
+  end if;
+
+  if to_regclass('public.booking_cancellations') is not null and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'booking_cancellations' and column_name = 'payment_outcome'
+  ) then
+    raise exception 'A different public.booking_cancellations table already exists. Nothing changed.';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 0b. Pre-flight for the widened active index (same check as earlier migrations).
 do $$
 declare
   v_offenders text;
