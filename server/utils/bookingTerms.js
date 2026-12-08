@@ -19,6 +19,11 @@ import { computeAuthorizationAmountCents } from './packagePricing.js';
 // (TrackingPage normalizeStatus; staff dashboard), so it is accepted the same way.
 export const CONFIRMED_ASSIGNMENT_STATUSES = ['Carrier Assigned', 'Driver Assigned', 'In Transit', 'Delivered'];
 
+/** Website Tracking Status mirrored from HubSpot: the shipment's once booked, else the quote's. */
+export async function getCurrentTrackingStatus(referenceId) {
+  return currentTrackingStatus(referenceId);
+}
+
 async function currentTrackingStatus(referenceId) {
   const { data: shipment, error: shipmentErr } = await supabase
     .from('shipments').select('status').eq('reference_id', referenceId).maybeSingle();

@@ -5,12 +5,13 @@
 import { test, describe, mock, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { makeRpc, cancellationHubspotStubs } from './helpers/cancellationFakes.js';
 
 process.env.HUBSPOT_SYNC_WEBHOOK_SECRET = 'sync-secret-test-only';
 process.env.BOOKING_LINK_SECRET = 'booking-link-secret-test-only';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_only';
 
-const db = { quotes: [], booking_selections: [], booking_details: [], payment_authorizations: [], shipments: [] };
+const db = { quotes: [], booking_selections: [], booking_details: [], payment_authorizations: [], shipments: [], booking_cancellations: [] };
 let nextId = 1;
 function from(table) {
   const st = { op: null, filters: [], payload: null, returning: false, single: false, order: null };
@@ -52,9 +53,9 @@ const fakeStripe = {
 const hs = async () => null;
 
 const realStripeClient = await import('../utils/stripeClient.js?real-for-tests');
-mock.module('../supabaseClient.js', { exports: { default: { from, rpc: async () => ({ data: null, error: new Error('rpc not used') }) } } });
+mock.module('../supabaseClient.js', { exports: { default: { from, rpc: makeRpc(db) } } });
 mock.module('../utils/stripeClient.js', { exports: { getStripeClient: () => fakeStripe, getStripeEnvironment: () => 'test', isAmbiguousStripeError: realStripeClient.isAmbiguousStripeError, validateStripeKeyEnvironment: realStripeClient.validateStripeKeyEnvironment } });
-mock.module('../utils/hubspotTickets.js', { exports: { finalizeCaptureOutcome: hs, syncCardHoldStatusToHubspot: hs, resolveTicketId: hs, getLatestTrackingStatusFromHubspot: hs, syncBookingDetailsToHubspot: hs, syncSelectedPackageToHubspot: hs, selectLatestPropertyHistoryEntry: () => null, formatPoc: () => '', toHubspotDateMillis: () => null } });
+mock.module('../utils/hubspotTickets.js', { exports: { finalizeCaptureOutcome: hs, syncCardHoldStatusToHubspot: hs, resolveTicketId: hs, getLatestTrackingStatusFromHubspot: hs, syncBookingDetailsToHubspot: hs, syncSelectedPackageToHubspot: hs, selectLatestPropertyHistoryEntry: () => null, formatPoc: () => '', toHubspotDateMillis: () => null, ...cancellationHubspotStubs(hs) } });
 mock.module('../notifications/shipmentStatusNotifications.js', { exports: { notifyShipmentStatusChange: hs } });
 mock.module('../notifications/adminAlerts.js', { exports: { sendRouteChangeReviewAlert: hs } });
 mock.module('../routes/shipmentsRouter.js', { exports: { default: express.Router(), ALLOWED_STATUSES: [] } });

@@ -13,13 +13,14 @@
 import { test, describe, mock, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { makeRpc, cancellationHubspotStubs } from './helpers/cancellationFakes.js';
 
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_only';
 process.env.HUBSPOT_CAPTURE_WEBHOOK_SECRET = 'capture-secret-test-only';
 process.env.BOOKING_LINK_SECRET = 'booking-link-secret-test-only';
 
 // ---------- in-memory database ----------
-const db = { payment_authorizations: [], booking_details: [], quotes: [], shipments: [] };
+const db = { payment_authorizations: [], booking_details: [], quotes: [], shipments: [], booking_cancellations: [] };
 let nextId = 1;
 function from(table) {
   const st = { op: null, filters: [], order: null, limit: null, payload: null, returning: false, single: false };
@@ -59,7 +60,7 @@ function from(table) {
   };
   return b;
 }
-const fakeSupabase = { from, rpc: async () => ({ data: null, error: new Error('rpc not used in these scenarios') }) };
+const fakeSupabase = { from, rpc: makeRpc(db) };
 
 // ---------- simulated Stripe ----------
 const pis = new Map();
@@ -116,6 +117,7 @@ mock.module('../utils/hubspotTickets.js', {
     selectLatestPropertyHistoryEntry: () => null,
     formatPoc: () => '',
     toHubspotDateMillis: () => null,
+    ...cancellationHubspotStubs(hs('cancellationStub')),
   },
 });
 mock.module('../notifications/shipmentStatusNotifications.js', { exports: { notifyShipmentStatusChange: async () => null } });

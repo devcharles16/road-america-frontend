@@ -13,7 +13,9 @@ import supabase from '../supabaseClient.js';
 // Matches exactly what payment_authorizations_active_reference_idx
 // enforces at the database layer — this is the application-level mirror
 // of that same rule, not a separate decision.
-const ACTIVE_AUTHORIZATION_STATUSES = ['authorized', 'capturing', 'captured', 'capture_uncertain'];
+// 'canceling' / 'cancel_uncertain' (booking_cancellations_setup.sql): a cancellation is
+// releasing this hold, or could not confirm the release yet — also not re-authorizable.
+const ACTIVE_AUTHORIZATION_STATUSES = ['authorized', 'capturing', 'captured', 'capture_uncertain', 'canceling', 'cancel_uncertain'];
 
 export async function hasActiveAuthorization(referenceId) {
   const { data, error } = await supabase
@@ -220,6 +222,20 @@ export async function beginCapture(referenceId) {
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+/**
+ * beginCapture(), but refused when the booking has a cancellation request. Runs as one database
+ * function under the same advisory lock as record_cancellation_request(), so a capture claim and
+ * a cancellation request for the same booking can never interleave
+ * (booking_cancellations_setup.sql). Returns { blocked, claimed } where claimed has the same
+ * shape as beginCapture()'s result, or null.
+ */
+export async function beginCaptureUnlessCanceled(referenceId) {
+  const { data, error } = await supabase.rpc('begin_capture_unless_canceled', { p_reference_id: referenceId });
+  if (error) throw error;
+  const result = Array.isArray(data) ? data[0] : data;
+  return { blocked: !!result?.blocked, claimed: result?.claimed || null };
 }
 
 /**

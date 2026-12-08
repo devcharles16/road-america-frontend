@@ -6,6 +6,7 @@ import { verifyBookingToken } from '../utils/bookingLinks.js';
 import { syncSelectedPackageToHubspot, syncBookingDetailsToHubspot } from '../utils/hubspotTickets.js';
 import { getStripeClient } from '../utils/stripeClient.js';
 import { hasActiveAuthorization, recordPendingAuthorization } from '../utils/paymentAuthorizations.js';
+import { getCancellationRequest } from '../utils/bookingCancellations.js';
 import { buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
 import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
@@ -408,6 +409,10 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
     const quote = await getQuote(referenceId);
     if (!quote) return res.status(404).json({ error: 'We could not find that quote.' });
     if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
+    // A canceled booking never takes a new card hold.
+    if (await getCancellationRequest(referenceId)) {
+      return res.status(409).json({ error: 'This booking has been canceled. Please contact our team if you would like to book again.' });
+    }
 
     const { data: selection, error: selectionErr } = await supabase
       .from('booking_selections')

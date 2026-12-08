@@ -3,8 +3,10 @@ import supabase from '../supabaseClient.js';
 import { generateBookingUrls } from '../utils/bookingLinks.js';
 import { getStripeClient, isAmbiguousStripeError } from '../utils/stripeClient.js';
 import { checkCaptureReadiness, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
-import { beginCapture, getLatestAuthorization, markCaptured, markCaptureFailed, markCaptureUncertain } from '../utils/paymentAuthorizations.js';
+import { beginCaptureUnlessCanceled, getLatestAuthorization, markCaptured, markCaptureFailed, markCaptureUncertain } from '../utils/paymentAuthorizations.js';
 import { finalizeCaptureOutcome, resolveTicketId, getLatestTrackingStatusFromHubspot } from '../utils/hubspotTickets.js';
+import { getCancellationRequest } from '../utils/bookingCancellations.js';
+import { processCancellationRequest } from '../utils/cancellationFlow.js';
 import { ALLOWED_STATUSES } from './shipmentsRouter.js';
 import { notifyShipmentStatusChange } from '../notifications/shipmentStatusNotifications.js';
 
@@ -34,6 +36,8 @@ export function requireSharedSecret(envVarName) {
 const requireWebhookSecret = requireSharedSecret('HUBSPOT_SYNC_WEBHOOK_SECRET');
 const requireCaptureWebhookSecret = requireSharedSecret('HUBSPOT_CAPTURE_WEBHOOK_SECRET');
 const requireTrackingWebhookSecret = requireSharedSecret('HUBSPOT_TRACKING_WEBHOOK_SECRET');
+// Own secret: cancellation releases holds and must not share a trust boundary with capture.
+const requireCancellationWebhookSecret = requireSharedSecret('HUBSPOT_CANCELLATION_WEBHOOK_SECRET');
 
 function toNumberOrNull(v) {
   if (v === null || v === undefined || v === '') return null;
@@ -144,6 +148,8 @@ const STATUS_TO_RESULT = {
   capturing: 'capture_in_progress',
   capture_failed: 'capture_failed',
   capture_uncertain: 'capture_uncertain',
+  canceling: 'cancellation_requested',
+  cancel_uncertain: 'cancellation_requested',
 };
 
 const RESULT_MESSAGES = {
@@ -156,6 +162,8 @@ const RESULT_MESSAGES = {
   no_active_authorization: 'No active authorization is available to capture for this reference.',
   assignment_not_confirmed:
     'Capture refused: the carrier assignment is not confirmed. Nothing was charged and the authorization is unchanged.',
+  cancellation_requested:
+    'Capture refused: this booking has a cancellation request. Nothing was charged.',
 };
 
 // 'captured' and 'already_captured' are not errors — the money is
@@ -170,6 +178,7 @@ const RESULT_HTTP_STATUS = {
   capture_uncertain: 409,
   no_active_authorization: 409,
   assignment_not_confirmed: 409,
+  cancellation_requested: 409,
 };
 
 // After a certain capture failure: if Stripe confirms the hold itself was canceled or expired
@@ -220,6 +229,13 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
   }
 
   try {
+    // A cancellation request stops capture, even if HubSpot's posting filter already ran.
+    // (Re-checked atomically by beginCaptureUnlessCanceled below.)
+    if (await getCancellationRequest(referenceId)) {
+      await finalizeCaptureOutcome(referenceId, { ticketId, result: 'cancellation_requested', error: RESULT_MESSAGES.cancellation_requested });
+      return captureResponse(res, 'cancellation_requested');
+    }
+
     // Payment is captured only after a Confirmed Carrier Assignment. Checked only when there is
     // an authorized hold to capture, so "already captured" / "in progress" answers are unchanged.
     // Refusing here touches neither Stripe nor the authorization.
@@ -232,7 +248,11 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
       }
     }
 
-    const claimed = await beginCapture(referenceId);
+    const { blocked, claimed } = await beginCaptureUnlessCanceled(referenceId);
+    if (blocked) {
+      await finalizeCaptureOutcome(referenceId, { ticketId, result: 'cancellation_requested', error: RESULT_MESSAGES.cancellation_requested });
+      return captureResponse(res, 'cancellation_requested');
+    }
     if (!claimed) {
       const latest = await getLatestAuthorization(referenceId);
       const result = STATUS_TO_RESULT[latest?.status] || 'no_active_authorization';
@@ -330,6 +350,47 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
     // silently clearing it over an error nobody classified.
     console.error(`HubSpot capture request error for ${referenceId}:`, err);
     return res.status(500).json({ result: 'server_error', message: 'Unable to process capture request.' });
+  }
+});
+
+/**
+ * POST /api/integrations/hubspot-cancellation-request
+ *
+ * Called by Zapier when staff set the ticket's Cancellation Request to "Cancel" (and, optionally,
+ * again when a listing removal or posting change should re-check the cancellation). The request
+ * body is only a pointer: quote_number (required) and ticket_id (optional, from the trigger).
+ * Everything acted on — the ticket's current Cancellation Request, its Quote Number, the
+ * authorization rows and the PaymentIntent — is read server-side (HubSpot, Supabase, Stripe).
+ * Safe to repeat: see utils/cancellationFlow.js.
+ *
+ * Responses carry `result`, `nextAction` ('none' | 'retry_later' | 'staff_task') and a
+ * staff-readable `message` (plus payment/listing/carrier results once processed).
+ * 200 = authenticated, handled business outcome (completed, action_required, retry_later, or a
+ * request staff must correct); 400 = malformed request; 401 = bad secret; 5xx = infrastructure
+ * or configuration failure (replaying is safe; no payment action is ever repeated).
+ * See CANCELLATION_SETUP.md for the result-to-action table.
+ */
+router.post('/hubspot-cancellation-request', requireCancellationWebhookSecret, async (req, res) => {
+  const referenceId = safeUpper(req.body?.quote_number);
+  const rawTicketId = req.body?.ticket_id;
+  const ticketId = rawTicketId === undefined || rawTicketId === null || rawTicketId === '' ? null : String(rawTicketId).trim();
+
+  if (!isValidReferenceId(referenceId)) {
+    return res.status(400).json({ result: 'invalid_request', message: 'quote_number is missing or not a valid RA reference. Nothing was changed.' });
+  }
+  if (ticketId !== null && !/^\d{1,20}$/.test(ticketId)) {
+    return res.status(400).json({ result: 'invalid_request', message: 'ticket_id must be a HubSpot ticket id. Nothing was changed.' });
+  }
+
+  try {
+    const { httpStatus, body } = await processCancellationRequest({ referenceId, ticketId });
+    return res.status(httpStatus).json(body);
+  } catch (err) {
+    console.error(`HubSpot cancellation request error for ${referenceId}:`, err);
+    return res.status(500).json({
+      result: 'server_error',
+      message: 'The cancellation could not be processed. Retrying the Zap run is safe; if this repeats, contact the developer.',
+    });
   }
 });
 
