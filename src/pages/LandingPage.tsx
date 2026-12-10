@@ -223,7 +223,7 @@ const LandingPage = () => {
         <div className="bg-brand-dark min-h-screen text-text-primary">
             <SEO
                 title="Get a Free Car Shipping Quote"
-                description="Get an instant, guaranteed auto transport quote. No hidden fees, fully insured door-to-door delivery."
+                description="Get a free auto transport quote by email. Clear pricing, door-to-door service, and personal support from Road America."
                 canonical="/express-quote"
                 keywords={['car shipping quote', 'auto transport prices', 'ship my car', 'vehicle transport cost']}
             />
@@ -250,13 +250,13 @@ const LandingPage = () => {
                         </h1>
 
                         <p className="text-base md:text-lg text-text-primary mb-8 max-w-xl leading-relaxed">
-                            Hand-calculated quotes by ASE Master Techs. Delivered via email. No unsolicited calls.
+                            Personalized quotes delivered by email. No unsolicited calls.
                         </p>
 
                         <div className="flex flex-wrap gap-3 mb-8">
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <ShieldCheck className="text-brand-redSoft w-4 h-4" />
-                                <span className="text-sm font-medium">Fully Insured</span>
+                                <span className="text-sm font-medium">Licensed Carriers</span>
                             </div>
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <Truck className="text-brand-redSoft w-4 h-4" />
@@ -264,7 +264,7 @@ const LandingPage = () => {
                             </div>
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <CheckCircle2 className="text-brand-redSoft w-4 h-4" />
-                                <span className="text-sm font-medium">No Deposit</span>
+                                <span className="text-sm font-medium">No Card for a Quote</span>
                             </div>
                         </div>
 
@@ -294,7 +294,7 @@ const LandingPage = () => {
                                     <h2 className="text-xl font-bold font-display text-gray-900">Get A Free Quote</h2>
                                     <span className="text-[10px] font-bold text-brand-red bg-brand-red/10 px-2 py-0.5 rounded-full uppercase tracking-wide">Step 1 of 1</span>
                                 </div>
-                                <p className="text-xs text-gray-500">Enter your details below to receive a custom shipping price instantly.</p>
+                                <p className="text-xs text-gray-500">Enter your details below. Your personalized quote usually arrives by email within minutes.</p>
                             </div>
 
                             <form onSubmit={handleSubmit} className="space-y-3">
@@ -504,7 +504,7 @@ const LandingPage = () => {
                     <div className="grid md:grid-cols-3 gap-8">
                         {[
                             { title: "1. Request a Quote", desc: "Fill out the simple form above to get pricing.", icon: "📝" },
-                            { title: "2. We Assign a Carrier", desc: "We match you with a top-rated, insured driver.", icon: "🚚" },
+                            { title: "2. We Coordinate Your Transport", desc: "We arrange your transport with a licensed, insured carrier and keep you updated.", icon: "🚚" },
                             { title: "3. Door-to-Door Delivery", desc: "Your vehicle is picked up and delivered safely.", icon: "🏡" },
                         ].map((step) => (
                             <div key={step.title} className="group bg-white rounded-2xl p-8 border border-gray-100 shadow-xl shadow-gray-200/50 hover:shadow-2xl hover:shadow-brand-red/5 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
@@ -561,8 +561,8 @@ const LandingPage = () => {
 
                     <div className="space-y-4">
                         {[
-                            { q: "Is my vehicle insured during transport?", a: "Yes. Every carrier in our network is fully insured and vetted. Your vehicle is covered from pickup to delivery against any carrier negligence." },
-                            { q: "Can I put personal items in the car?", a: "Carriers typically allow up to 100 lbs of personal items in the trunk or cargo area at no extra charge. However, these items are not insured by the carrier, so we recommend not shipping valuables." },
+                            { q: "Is my vehicle insured during transport?", a: "Carriers we work with must maintain cargo and liability insurance. Coverage is provided by the carrier’s policy and is subject to its terms, conditions, and deductibles." },
+                            { q: "Can I put personal items in the car?", a: "Please remove personal belongings before pickup. They aren’t allowed inside the vehicle unless the carrier agrees, and they aren’t covered by the carrier’s insurance." },
                             { q: "How long does shipping take?", a: "It depends on the distance. Coast-to-coast usually takes 7-10 days, while shorter trips (e.g. FL to NY) take 3-5 days. Weather and traffic can also affect transit times." },
                         ].map((item, i) => (
                             <details key={i} className="group bg-gray-50 rounded-xl border border-gray-100 overflow-hidden [&_summary::-webkit-details-marker]:hidden">

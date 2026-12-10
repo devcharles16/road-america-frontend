@@ -422,7 +422,7 @@ export default function HomeQuoteForm() {
 
         <ul className="reassure">
           <li>No credit card needed for a quote</li>
-          <li>No payment collected until dispatch</li>
+          <li>Clear pricing before you book</li>
           <li>We never sell your information</li>
           <li>We never spam</li>
         </ul>

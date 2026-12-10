@@ -22,7 +22,7 @@ const TermsPage = () => {
           <p className="mt-6 text-sm leading-6 text-text-primary">
             These Terms &amp; Conditions (“Terms”) constitute a legally binding
             agreement between <span className="font-semibold text-text-primary">Road America Auto Transport</span>{" "}
-            (“Road America Auto Transport,” “RA,” “we,” “us,” or “our”) and the customer (“Customer,”
+            (“Road America Auto Transport,” “we,” “us,” or “our”) and the customer (“Customer,”
             “you,” or “your”). By requesting services, booking transportation, authorizing a
             payment, or otherwise authorizing Road America Auto Transport to arrange transportation,
             you acknowledge that you have read, understood, and agreed to these Terms.
@@ -134,7 +134,7 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.2 Booking</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 To book, you select Gold or Silver on your secure booking page, provide pickup and
-                delivery details, accept these Terms, and authorize payment through Stripe. Your
+                delivery details, accept these Terms, and authorize payment through our secure payment processor. Your
                 booking is confirmed when your payment authorization is completed and the booking page
                 confirms that your payment has been authorized. By booking, you authorize Road America
                 Auto Transport to arrange transportation of your vehicle on the booked terms,
@@ -155,7 +155,7 @@ const TermsPage = () => {
                 funds. It is not a completed charge. It may appear as a pending transaction and reduce
                 your available balance. How long a pending authorization is shown, and when released
                 funds become available again, is determined by your card issuer. Payments are processed
-                by Stripe; our team does not collect card information over the phone.
+                by our payment processor; our team does not collect card information over the phone.
               </p>
             </div>
 
@@ -214,7 +214,7 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.8 If Your Authorization Expires</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 Card authorizations are held only for a limited time set by the card networks and
-                Stripe. If your authorization expires or is released before a Confirmed Carrier
+                our payment processor. If your authorization expires or is released before a Confirmed Carrier
                 Assignment, it can no longer be charged. We will contact you to renew it through your
                 secure booking page. A renewed authorization is for your booked amount unless you
                 approve a change under Section 3.5 or 3.6. We will not confirm a carrier assignment or

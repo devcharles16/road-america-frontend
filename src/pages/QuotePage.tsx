@@ -13,14 +13,14 @@ const QuotePage = () => {
     <div className="ra-home">
       <SEO
         title="Get A Quote"
-        description="Get an instant auto transport quote online. No credit card needed. Choose Gold or Silver, then book securely online and track your shipment."
+        description="Request your auto transport quote online. No credit card needed. Tell us your route, vehicle, and timing, then choose Gold or Silver and book online when you're ready."
         canonical="/quote"
       />
 
       <section className="hero quote-hero">
         <div className="wrap">
           <div className="hero-copy">
-            <div className="eyebrow">INSTANT QUOTE</div>
+            <div className="eyebrow">REQUEST A QUOTE</div>
             <h1>Get your<br />transport quote.</h1>
             <p>
               Tell us your route, vehicle and timing. No credit card is needed. Your quote usually arrives by email
@@ -32,8 +32,12 @@ const QuotePage = () => {
                 the carrier. With Silver, you pay part to us and the rest directly to the carrier at delivery.
               </li>
               <li>
-                <strong>Book securely online.</strong> Authorizing payment places a hold. A hold is not a charge: your
-                card is charged only after a carrier accepts and we confirm the assignment.
+                <strong>What we need.</strong> Pickup and delivery cities, your vehicle’s year, make, and model, whether
+                it runs, open or enclosed transport, and when it will be ready.
+              </li>
+              <li>
+                <strong>What happens next.</strong> Review your quote and book online when you’re ready. Your price and
+                payment terms are shown before you confirm, and we keep you updated through delivery.
               </li>
               <li>
                 <strong>Your privacy matters.</strong> We never sell your information, and we never spam.

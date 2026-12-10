@@ -15,7 +15,7 @@ const AboutPage = () => {
     <div className="ra-home">
       <SEO
         title="About Us"
-        description="Road America Auto Transport is an FMCSA-authorized auto transport broker operated by A&D Charles Trading Company LLC. Instant quotes, secure self-service booking, and shipment tracking."
+        description="Road America Auto Transport is an FMCSA-authorized auto transport broker operated by A&D Charles Trading Company LLC. Clear quotes, easy online booking, shipment tracking, and personal support."
         canonical="/about"
       />
 
@@ -54,10 +54,10 @@ const AboutPage = () => {
 
       <section className="section guide">
         <div className="wrap">
-          <div className="eyebrow">HOW WE WORK</div>
+          <div className="eyebrow">WHAT YOU CAN EXPECT</div>
           <ol className="guide-steps">
             <li>
-              <h2>Instant quotes</h2>
+              <h2>A clear quote</h2>
               <p>
                 Request a quote online with no credit card needed. Your personalized quote usually arrives by email within
                 minutes.
@@ -77,18 +77,17 @@ const AboutPage = () => {
               </ul>
             </li>
             <li>
-              <h2>Secure self-service booking</h2>
+              <h2>Easy online booking</h2>
               <p>
-                Book online with secure online payments. Authorizing payment at booking places a hold.{" "}
-                <strong>A hold is not a charge.</strong> We charge your card only after a carrier accepts your shipment and
-                we confirm the assignment.
+                Book online when you’re ready. Your price, payment terms, and cancellation terms are shown before you
+                confirm, and our team is a phone call away if you have questions.
               </p>
             </li>
             <li>
-              <h2>Shipment tracking</h2>
+              <h2>Updates you can count on</h2>
               <p>
-                Check your shipment’s status any time on our <Link to="/track">tracking page</Link> with your reference ID
-                and email.
+                We keep you informed as your shipment moves forward. You can also check its status on our{" "}
+                <Link to="/track">tracking page</Link> with your reference ID and email.
               </p>
             </li>
             <li>
@@ -96,7 +95,8 @@ const AboutPage = () => {
               <ul>
                 <li>We never sell your information.</li>
                 <li>We never spam.</li>
-                <li>We never collect card information over the phone.</li>
+                <li>We never ask for your card details over the phone.</li>
+                <li>We treat your vehicle and your plans with care.</li>
               </ul>
             </li>
           </ol>

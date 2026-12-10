@@ -15,7 +15,7 @@ export default function FirstCarShipmentPage() {
     <div className="ra-home">
       <SEO
         title="Your First Car Shipment, Explained"
-        description="A plain-language guide to shipping a car with Road America: quotes, Gold and Silver payment options, payment holds, carrier assignment, timing, vehicle preparation and inspections."
+        description="A plain-language guide to shipping a car with Road America: quotes, Gold and Silver options, booking, timing, vehicle preparation, inspections and cancellations."
         canonical="/first-car-shipment"
       />
 
@@ -49,7 +49,7 @@ export default function FirstCarShipmentPage() {
                 <li>
                   <strong>Gold (all-inclusive):</strong> one price that covers everything. You pay Road America, and we
                   pay the carrier, so there’s no separate payment at delivery. Once your booking is confirmed, your Gold
-                  price is locked.
+                  price stays the same unless you approve a change.
                 </li>
                 <li>
                   <strong>Silver (cash discount, split payments):</strong> you pay Road America’s portion through our secure
@@ -61,30 +61,24 @@ export default function FirstCarShipmentPage() {
             </li>
 
             <li>
-              <h2>3. Book and authorize payment</h2>
+              <h2>3. Book online</h2>
               <p>
                 On your booking page you’ll enter the pickup and delivery addresses, contact names and phone numbers, the
-                date your vehicle is available, and any access notes. Then you accept our Terms and authorize payment
-                through our secure booking page.
+                date your vehicle is available, and any access notes. Then you review and accept our Terms and complete
+                secure checkout.
               </p>
               <p>
-                <strong>A hold is not a charge.</strong> Authorizing asks your bank to set aside the amount for now. It may
-                show as a pending transaction and reduce your available balance, but no money is collected yet. Your bank
-                decides how long a pending hold is shown.
+                Before you confirm, checkout shows the amount, when it will be charged, and how it may appear on your
+                account. You aren’t charged until a carrier is confirmed for your shipment.
               </p>
             </li>
 
             <li>
-              <h2>4. We arrange your carrier</h2>
+              <h2>4. We coordinate your transport</h2>
               <p>
-                We search for a licensed carrier for your route. We charge your card only after a carrier accepts your
-                shipment and we confirm the assignment. Posting your shipment for carriers to see is not the same as
-                assigning one, and doesn’t trigger a charge.
-              </p>
-              <p>
-                If your hold expires before a carrier is assigned, we’ll help you renew it. If anything about your price
-                or terms needs to change, we’ll explain it and ask for your approval first. If a carrier cancels, we’ll
-                work to find a replacement on your agreed terms.
+                We arrange your transport with an independent, licensed carrier and let you know when your carrier is
+                confirmed. If anything about your price or terms needs to change, we’ll explain it and ask for your
+                approval first. If a carrier cancels, we’ll work to arrange a replacement on your agreed terms.
               </p>
             </li>
 
@@ -141,9 +135,9 @@ export default function FirstCarShipmentPage() {
             <li>
               <h2>10. Need to cancel?</h2>
               <p>
-                Before a carrier assignment is confirmed, you can cancel with no broker cancellation fee and we’ll release
-                your hold. After that, we keep only the broker fee for your shipment and refund the rest of what you paid
-                us. Full details are in our <Link to="/terms">Terms &amp; Conditions</Link>.
+                Before your carrier is confirmed, you can cancel with no broker cancellation fee, and we’ll release or
+                refund your payment. After your carrier is confirmed, we keep only the broker fee for your shipment and
+                refund the rest of what you paid us. Full details are in our <Link to="/terms">Terms &amp; Conditions</Link>.
               </p>
             </li>
           </ol>
