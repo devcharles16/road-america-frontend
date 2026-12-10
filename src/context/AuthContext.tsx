@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
 import { clearAdminKey } from "../utils/adminAuth";
 
@@ -107,6 +108,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const reqIdRef = useRef(0);
   const isLoggingOutRef = useRef(false);
 
+  // Bumped on logout and whenever the active user changes. A role lookup only applies its
+  // result (success or failure) if the epoch it started in is still current, so a late
+  // response can never overwrite a newer logged-out or different-user state.
+  const authEpochRef = useRef(0);
+
   // Track which user we've fully hydrated + fetched role for
   const activeUserIdRef = useRef<string | null>(null);
   const roleFetchedForUserIdRef = useRef<string | null>(null);
@@ -119,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const lastSeenUserIdRef = useRef<string | null>(null);
 
   const setLoggedOut = useCallback((err: string | null = null) => {
+    authEpochRef.current += 1; // invalidate any role lookup still in flight
     pendingRef.current = 0;
     setLoading(false);
 
@@ -154,6 +161,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (activeUserIdRef.current !== userId) authEpochRef.current += 1; // user changed
+      const epoch = authEpochRef.current;
+      // True only while this lookup still belongs to the current, signed-in user.
+      const isCurrent = () =>
+        !isLoggingOutRef.current &&
+        activeUserIdRef.current === userId &&
+        authEpochRef.current === epoch;
+
       roleFetchInProgressRef.current = true;
       activeUserIdRef.current = userId;
 
@@ -172,8 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "profiles(role, full_name)"
         );
 
-        if (isLoggingOutRef.current) return;
-        if (activeUserIdRef.current !== userId) return;
+        if (!isCurrent()) return;
 
         if (error) {
           setRoleError(error.message);
@@ -188,6 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           try {
             await upsertProfileDefaultClient(u);
           } catch (e: any) {
+            if (!isCurrent()) return;
             setRoleError(e?.message || "Failed to create default profile.");
             setRole(undefined);
             setProfile(null);
@@ -204,8 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             "profiles(role, full_name) retry"
           );
 
-          if (isLoggingOutRef.current) return;
-          if (activeUserIdRef.current !== userId) return;
+          if (!isCurrent()) return;
 
           if (retryErr) {
             setRoleError(retryErr.message);
@@ -241,11 +255,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         roleFetchedForUserIdRef.current = userId;
       } catch (e: any) {
+        // A stale timeout/failure must not overwrite a newer logout or user switch.
+        if (!isCurrent()) return;
         setRoleError(e?.message || "Failed to load role.");
         setRole(undefined);
         setProfile(null);
       } finally {
-        roleFetchInProgressRef.current = false;
+        // Don't clear the flag for a newer lookup that started after a logout/switch.
+        if (authEpochRef.current === epoch) roleFetchInProgressRef.current = false;
       }
     },
     []
@@ -348,10 +365,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     didSubscribeRef.current = true;
 
     let alive = true;
+    const queued = new Set<ReturnType<typeof setTimeout>>();
 
-    const sub = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!alive) return;
-
+    const handleAuthChange = async (session: Session | null) => {
       const reqId = ++reqIdRef.current;
       begin("onAuthStateChange");
       // console.log("[Auth] event:", _event);
@@ -374,6 +390,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } finally {
         end("onAuthStateChange");
       }
+    };
+
+    // This callback MUST stay synchronous. supabase-js runs it while holding its auth lock,
+    // and every Supabase query first calls auth.getSession(), which needs that same lock.
+    // Awaiting the profiles lookup in here deadlocked until our 15s timeout fired, leaving
+    // admins stuck on "Redirecting…". The work is queued to run after the callback returns
+    // (Supabase's documented pattern); events still run in the order they arrived.
+    const sub = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!alive) return;
+      const t = setTimeout(() => {
+        queued.delete(t);
+        if (!alive) return;
+        void handleAuthChange(session);
+      }, 0);
+      queued.add(t);
     });
 
     // Initial session hydration (with retry)
@@ -437,7 +468,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       alive = false;
+      // Drop auth work that was queued but has not started yet.
+      for (const t of queued) clearTimeout(t);
+      queued.clear();
       sub.data.subscription.unsubscribe();
+      // Allow a fresh subscription if the provider mounts again (e.g. React StrictMode).
+      didSubscribeRef.current = false;
     };
   }, [begin, end, hydrate, setLoggedOut]);
 
