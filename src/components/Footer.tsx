@@ -112,7 +112,7 @@ const Footer = () => {
       <div className="border-t border-footer-text/10 py-4 text-center text-[11px] text-footer-text">
         © {new Date().getFullYear()} Road America Auto Transport. All rights reserved.
         <br />
-        Road America Auto Transport — a brand of{" "}
+        Road America Auto Transport is a brand of{" "}
         <a
           href="https://adcharlestrading.com"
           target="_blank"

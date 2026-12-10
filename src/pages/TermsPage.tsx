@@ -22,7 +22,7 @@ const TermsPage = () => {
           <p className="mt-6 text-sm leading-6 text-text-primary">
             These Terms &amp; Conditions (“Terms”) constitute a legally binding
             agreement between <span className="font-semibold text-text-primary">Road America Auto Transport</span>{" "}
-            (“Road America Auto Transport,” “RA,” “we,” “us,” or “our”) and the customer (“Customer,”
+            (“Road America Auto Transport,” “we,” “us,” or “our”) and the customer (“Customer,”
             “you,” or “your”). By requesting services, booking transportation, authorizing a
             payment, or otherwise authorizing Road America Auto Transport to arrange transportation,
             you acknowledge that you have read, understood, and agreed to these Terms.
@@ -85,7 +85,7 @@ const TermsPage = () => {
                 <li>• One all-inclusive price, which includes Road America Auto Transport’s broker fee (not an additional charge), the carrier’s transportation charge, and applicable electronic payment processing fees</li>
                 <li>• At booking, you authorize the full all-inclusive amount</li>
                 <li>• Road America Auto Transport pays the assigned carrier; you make no separate payment to the carrier</li>
-                <li>• Once your booking is confirmed, your Gold price is locked (Section 3.5)</li>
+                <li>• Once your booking is confirmed, your Gold price is locked, except for a change you approve as described in Section 3.5.</li>
               </ul>
 
               <div className="mt-4 text-xs text-gold-label">
@@ -119,9 +119,8 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.1 Your Quote</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 Your quote is based on the route, vehicle, condition, modifications, transport type,
-                and pickup timing you provide, and on current market conditions. Most quotes are
-                prepared automatically and arrive by email, typically within minutes; some requests
-                need review by our team first. Your secure booking page shows the Gold all-inclusive
+                and pickup timing you provide, and on current market conditions. Your quote usually
+                arrives by email within minutes. Some requests take longer to review. Your secure booking page shows the Gold all-inclusive
                 price and, for Silver, the total, the amount payable to Road America Auto Transport, and
                 the carrier balance. Receiving a quote does not reserve a carrier or a pickup date.
                 The secure booking link sent with your quote is valid for 14 days after it is issued.
@@ -134,7 +133,7 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.2 Booking</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 To book, you select Gold or Silver on your secure booking page, provide pickup and
-                delivery details, accept these Terms, and authorize payment through Stripe. Your
+                delivery details, accept these Terms, and authorize payment through our secure payment processor. Your
                 booking is confirmed when your payment authorization is completed and the booking page
                 confirms that your payment has been authorized. By booking, you authorize Road America
                 Auto Transport to arrange transportation of your vehicle on the booked terms,
@@ -155,7 +154,7 @@ const TermsPage = () => {
                 funds. It is not a completed charge. It may appear as a pending transaction and reduce
                 your available balance. How long a pending authorization is shown, and when released
                 funds become available again, is determined by your card issuer. Payments are processed
-                by Stripe; our team does not collect card information over the phone.
+                by our payment processor; our team does not collect card information over the phone.
               </p>
             </div>
 
@@ -163,9 +162,8 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.4 Carrier Search</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 After your booking is confirmed and any required review of your booking details is
-                complete, we begin searching for a carrier, for example by posting your shipment to
-                carrier networks and contacting carriers. Searching for a carrier does not earn our
-                broker fee and does not authorize us to charge your card.
+                complete, we begin arranging a carrier for your shipment. Searching for a carrier does
+                not earn our broker fee and does not authorize us to charge your card.
               </p>
             </div>
 
@@ -203,8 +201,8 @@ const TermsPage = () => {
                 shipment, Road America Auto Transport has approved that carrier, and the assignment
                 matches the price and material terms you approved. Only after a Confirmed Carrier
                 Assignment do we capture (charge) your authorized payment, and only up to the amount you
-                authorized. Our broker fee is earned at the same time. Posting your shipment to carrier
-                networks or otherwise searching for a carrier is not a Confirmed Carrier Assignment.
+                authorized. Our broker fee is earned at the same time. Searching for a carrier is not a
+                Confirmed Carrier Assignment.
                 Where our website or messages refer to your carrier being “dispatched” or to
                 “dispatch,” they mean a Confirmed Carrier Assignment.
               </p>
@@ -214,7 +212,7 @@ const TermsPage = () => {
               <h3 className="text-lg font-semibold text-text-primary">3.8 If Your Authorization Expires</h3>
               <p className="mt-2 text-sm leading-6 text-text-primary">
                 Card authorizations are held only for a limited time set by the card networks and
-                Stripe. If your authorization expires or is released before a Confirmed Carrier
+                our payment processor. If your authorization expires or is released before a Confirmed Carrier
                 Assignment, it can no longer be charged. We will contact you to renew it through your
                 secure booking page. A renewed authorization is for your booked amount unless you
                 approve a change under Section 3.5 or 3.6. We will not confirm a carrier assignment or

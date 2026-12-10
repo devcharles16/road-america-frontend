@@ -185,9 +185,9 @@ function HowItWorksSection() {
   const stages = [
     { num: "01", title: "Request", desc: "You share vehicle details, origin, destination, condition, timing, and any special requirements." },
     { num: "02", title: "Review & Pricing", desc: "We review route access, vehicle details, and timing, and explain the factors that affect price and schedule." },
-    { num: "03", title: "Carrier Assignment", desc: "We arrange transport with a federally licensed and insured motor carrier. Carriers must provide proof of cargo and liability insurance before dispatch." },
+    { num: "03", title: "Transport Arranged", desc: "We arrange transport with a federally licensed motor carrier that has cargo and liability insurance on file, and confirm the details with you." },
     { num: "04", title: "Pickup Coordination", desc: "We coordinate pickup details with your team, the releasing party, auction, or dealership." },
-    { num: "05", title: "Updates in Transit", desc: "We stay involved after dispatch, share meaningful updates, and help coordinate if conditions change." },
+    { num: "05", title: "Updates in Transit", desc: "We stay involved after pickup, share meaningful updates, and help coordinate if conditions change." },
     { num: "06", title: "Delivery & Documentation", desc: "We coordinate delivery confirmation and transport documentation. Your contacts and the carrier inspect the vehicle at pickup and delivery and record its condition on the Bill of Lading." },
   ];
 
@@ -209,8 +209,7 @@ function HowItWorksSection() {
             <h3 className="text-xl font-bold text-text-primary">Quote and book online</h3>
             <ul className="space-y-3 text-sm text-text-primary">
               <li className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 text-brand-redSoft mt-0.5 flex-shrink-0" /><span>Get a quote online, then choose Gold or Silver. Gold is one all-inclusive payment to Road America, and we pay the carrier. With Silver, you pay part to us and the rest directly to the carrier at delivery.</span></li>
-              <li className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 text-brand-redSoft mt-0.5 flex-shrink-0" /><span>Authorizing payment at booking places a hold. A hold is not a charge.</span></li>
-              <li className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 text-brand-redSoft mt-0.5 flex-shrink-0" /><span>We charge your card only after a carrier accepts the shipment and we confirm the assignment.</span></li>
+              <li className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 text-brand-redSoft mt-0.5 flex-shrink-0" /><span>Your price and payment terms are shown before you book, and you aren’t charged until a carrier is confirmed for your shipment.</span></li>
               <li className="flex items-start gap-3"><CheckCircle2 className="w-4 h-4 text-brand-redSoft mt-0.5 flex-shrink-0" /><span>Starting with one shipment is a good way to see how we work. It’s a regular, paid shipment.</span></li>
             </ul>
             <Link to="/quote" className="inline-flex items-center justify-center rounded-full bg-brand-red px-7 py-3.5 text-xs font-bold text-white shadow-lg hover:bg-brand-redSoft transition">
@@ -293,8 +292,8 @@ function FounderApproachSection() {
   ];
   const approach = [
     { title: "Responsive communication", desc: "A team that understands your shipment and responds to your questions." },
-    { title: "Realistic expectations", desc: "Honest conversations about pricing, carrier availability, timing, and route conditions." },
-    { title: "Follow-up through delivery", desc: "Continued involvement from carrier assignment to delivery, not just until dispatch." },
+    { title: "Honest expectations", desc: "Straight answers about pricing, carrier availability, timing, and route conditions." },
+    { title: "Follow-up through delivery", desc: "Continued involvement from booking through delivery." },
     { title: "Issue coordination", desc: "Help communicating with carriers, auctions, dealerships, or ports when conditions change." },
   ];
 
@@ -354,9 +353,9 @@ function FounderApproachSection() {
               </div>
 
               <blockquote className="p-6 rounded-2xl border-l-4 border-brand-redSoft bg-brand-red/10 italic text-sm text-text-primary">
-                “Businesses do not need another person who can post a vehicle for transport. They need a partner who understands how a delayed vehicle affects the rest of their operation.”
+                “Businesses do not need another company that simply books a truck. They need a partner who understands how a delayed vehicle affects the rest of their operation.”
                 <span className="block mt-2 not-italic font-bold text-xs text-brand-redSoft">
-                  — Amilcar Charles, Founder
+                  Amilcar Charles, Founder
                 </span>
               </blockquote>
             </div>
@@ -386,14 +385,14 @@ function CommercialFAQSection() {
   const faqs = [
     { q: "Can Road America work alongside our current transportation provider?", a: "Yes. Road America can serve as your primary provider, a backup, overflow support, or an option for specific lanes." },
     { q: "Do we have to commit to a minimum number of vehicles?", a: "No minimum commitment is required. Many businesses start with a single shipment, which is booked and paid like any other shipment." },
-    { q: "How do we pay?", a: "Individual shipments are booked securely online with Gold or Silver. Authorizing payment at booking places a hold, not a charge, and we charge only after a carrier accepts and we confirm the assignment. For recurring or specialized needs, contact us to discuss commercial invoicing and payment arrangements, which are subject to approval." },
+    { q: "How do we pay?", a: "Individual shipments are booked online with Gold or Silver. Your price, payment terms, and when you are charged are shown before you book. For recurring or specialized needs, contact us to discuss commercial invoicing and payment arrangements, which are subject to approval." },
     { q: "Can you support recurring routes or multiple vehicles?", a: "Yes. Send a business inquiry with your routes, volume, and timing. We’ll review your requirements and agree pricing, coordination, and billing arrangements with you." },
     { q: "Can you move vehicles purchased at auctions?", a: "Yes. We coordinate eligible auction pickups (such as Manheim, Copart, and IAAI) once the required release information, payment status, and vehicle condition details are provided." },
     { q: "Can you deliver vehicles to ports and freight forwarders?", a: "Yes, within the United States. We coordinate domestic transportation to eligible ports, terminals, and freight forwarders. Ocean transportation, including to the Caribbean, is not included unless we specifically agree to arrange it for your shipment." },
     { q: "Can you transport inoperable vehicles?", a: "Potentially. Tell us whether the vehicle starts, steers, rolls, and brakes. Special winching equipment and additional carrier fees may apply." },
     { q: "Do you guarantee pickup and delivery dates?", a: "Dates are estimates and are not guaranteed unless confirmed in writing. Auto transport depends on carrier availability, route conditions, weather, traffic, and driver hours-of-service rules." },
     { q: "Who transports the vehicle?", a: "Road America is an FMCSA-authorized broker. Your vehicle is physically transported by an independent, federally licensed and insured motor carrier assigned to the shipment." },
-    { q: "Does Road America provide cargo insurance?", a: "No. Carriers must maintain active cargo and liability insurance and provide proof of coverage before dispatch. Coverage is subject to the carrier’s policy terms, exclusions, and deductibles." },
+    { q: "Does Road America provide cargo insurance?", a: "No. Carriers must maintain active cargo and liability insurance and provide proof of coverage before transport. Coverage is subject to the carrier’s policy terms, exclusions, and deductibles." },
     { q: "Who will we work with?", a: "Our team handles your shipments directly. Reach us by phone or WhatsApp at (754) 600-5772, Monday–Friday, 9:00 AM–4:30 PM ET." },
   ];
 
@@ -536,9 +535,9 @@ function CommercialInquiryFormSection() {
                 href="https://wa.me/17546005772"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 hover:bg-emerald-900/40 transition text-sm font-semibold text-emerald-300"
+                className="flex items-center gap-3 p-4 rounded-2xl bg-white border border-emerald-600/40 hover:bg-emerald-50 transition text-sm font-semibold text-emerald-700"
               >
-                <MessageCircle className="w-5 h-5 text-emerald-400" />
+                <MessageCircle className="w-5 h-5 text-emerald-600" />
                 <span>Message Us on WhatsApp</span>
               </a>
             </div>
@@ -568,7 +567,7 @@ function CommercialInquiryFormSection() {
                   <span className="text-base leading-none">🚛</span>
                   <div>
                     <strong className="text-text-primary block font-semibold">Licensed, insured carriers</strong>
-                    <span className="text-text-primary">We arrange transport with federally licensed and insured motor carriers, who must provide proof of cargo and liability insurance before dispatch.</span>
+                    <span className="text-text-primary">We arrange transport with federally licensed and insured motor carriers, who must provide proof of cargo and liability insurance before transport.</span>
                   </div>
                 </li>
               </ul>
@@ -617,17 +616,17 @@ function CommercialInquiryFormSection() {
                     <span className="text-sm leading-none">🚛</span>
                     <div>
                       <strong className="text-text-primary block font-semibold">Licensed, insured carriers</strong>
-                      <span className="text-text-primary">We arrange transport with federally licensed and insured motor carriers, who must provide proof of cargo and liability insurance before dispatch.</span>
+                      <span className="text-text-primary">We arrange transport with federally licensed and insured motor carriers, who must provide proof of cargo and liability insurance before transport.</span>
                     </div>
                   </li>
                 </ul>
               </div>
 
               {submitted ? (
-                <div className="p-8 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-center space-y-4 animate-fadeIn">
-                  <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
+                <div className="p-8 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-4 animate-fadeIn">
+                  <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                   <h4 className="text-lg font-bold text-text-primary">Thank You for Reaching Out</h4>
-                  <p className="text-xs sm:text-sm text-emerald-200">
+                  <p className="text-xs sm:text-sm text-emerald-800">
                     We’ll review your requirements and email you the next steps.
                   </p>
                 </div>
@@ -853,7 +852,7 @@ function CommercialInquiryFormSection() {
             • Primary cargo and vehicle transit coverage is provided directly by the assigned motor carrier’s commercial policy and is subject to that carrier’s terms, conditions, deductibles, and limitations.
           </p>
           <p>
-            • Pickup and delivery timelines provided during quotes are estimates and cannot be permanently guaranteed unless specifically agreed upon in writing. Weather, traffic, driver ELD hours, and market availability affect timelines.
+            • Pickup and delivery timelines provided during quotes are estimates and are not guaranteed unless specifically agreed in writing. Weather, traffic, and carrier availability affect timelines.
           </p>
         </div>
       </div>

@@ -12,7 +12,7 @@ interface SEOProps {
 
 const SEO = ({
     title,
-    description = "America's most trusted auto transport company. Get a free instant quote for door-to-door car shipping.",
+    description = "Road America Auto Transport: clear car shipping quotes, easy online booking, and personal support from quote to delivery.",
     canonical,
     keywords = [],
     ogImage = '/logo.png', // Default to logo if no specific image is provided
@@ -26,7 +26,7 @@ const SEO = ({
     return (
         <Helmet>
             {/* Standard Metadata */}
-            <title>{tabTitle || `${title} | RA Auto Transport`}</title>
+            <title>{tabTitle || `${title} | Road America Auto Transport`}</title>
             <meta name="description" content={description} />
             {keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')} />}
             <link rel="canonical" href={fullCanonical} />

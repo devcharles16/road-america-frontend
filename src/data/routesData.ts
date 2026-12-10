@@ -36,10 +36,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "New York",
         toState: "NY",
         seoTitle: "Miami to New York Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship your car safely from Miami, FL to New York, NY. Experienced I-95 auto transport specialists. Door-to-door, fully insured car shipping quotes.",
+        seoDescription: "Ship your car from Miami, FL to New York, NY. Door-to-door I-95 auto transport with licensed carriers, clear pricing, and personal support.",
         h1Title: "Miami to New York",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Shipping a vehicle from South Florida up the East Coast to New York is one of the busiest transport corridors in the United States. Road America Auto Transport specializes in northbound vehicle shipping along I-95, providing fast, fully insured, door-to-door transport whether you're returning north after winter or relocating permanently.",
+        introductoryCopy: "Shipping a vehicle from South Florida up the East Coast to New York is one of the busiest transport corridors in the United States. Road America Auto Transport arranges northbound vehicle shipping along I-95 with licensed carriers, providing door-to-door transport whether you're returning north after winter or relocating permanently.",
         approximateDistance: "1,280 miles",
         estimatedTransitTime: "3 - 5 days",
         majorPickupAreas: ["Downtown Miami", "Brickell", "Coral Gables", "Doral", "Fort Lauderdale", "Boca Raton", "West Palm Beach"],
@@ -54,7 +54,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         faqContent: [
             {
                 question: "How long does car transport take from Miami to New York?",
-                answer: "Typical transit time from Miami to New York is 3 to 5 days once dispatched. Drivers cover roughly 400-500 miles daily along the Interstate 95 corridor."
+                answer: "Typical transit time from Miami to New York is 3 to 5 days after pickup. Drivers cover roughly 400-500 miles daily along the Interstate 95 corridor."
             },
             {
                 question: "Can you deliver directly into New York City boroughs?",
@@ -62,7 +62,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             },
             {
                 question: "Is my vehicle insured during transit from FL to NY?",
-                answer: "Absolutely. Every carrier in our network is fully vetted and carries comprehensive cargo insurance to protect your vehicle from pickup to dropoff."
+                answer: "Carriers we work with must maintain cargo and liability insurance. Coverage is provided by the carrier’s policy and is subject to its terms, conditions, and deductibles."
             }
         ],
         relatedRouteSlugs: ["new-york-to-miami", "miami-to-charlotte", "miami-to-orlando", "orlando-to-miami"]
@@ -77,10 +77,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Miami",
         toState: "FL",
         seoTitle: "New York to Miami Car Shipping | Road America Auto Transport",
-        seoDescription: "Need to ship a car from New York, NY to Miami, FL? Premier snowbird car shipping experts. Door-to-door, fully insured auto transport with instant free quotes.",
+        seoDescription: "Need to ship a car from New York, NY to Miami, FL? Door-to-door snowbird car shipping with licensed carriers and free quotes by email.",
         h1Title: "New York to Miami",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Relocating from New York to Sunshine State? Road America Auto Transport offers premier southbound auto transport along the I-95 corridor. From NYC snowbirds heading south for winter to permanent relocations, we guarantee safe, door-to-door car transport with transparent pricing.",
+        introductoryCopy: "Relocating from New York to Sunshine State? Road America Auto Transport arranges southbound auto transport along the I-95 corridor. From NYC snowbirds heading south for winter to permanent relocations, we coordinate door-to-door car transport with transparent pricing.",
         approximateDistance: "1,280 miles",
         estimatedTransitTime: "3 - 5 days",
         majorPickupAreas: ["Manhattan", "Brooklyn", "Queens", "Staten Island", "Long Island", "Yonkers", "White Plains"],
@@ -95,7 +95,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         faqContent: [
             {
                 question: "How much does it cost to ship a car from NY to Miami?",
-                answer: "Car shipping costs depend on vehicle size, transport type (open vs enclosed), and season. Submit our simple form above to receive an accurate, hand-calculated quote from our ASE Master Tech team."
+                answer: "Car shipping costs depend on vehicle size, transport type (open vs enclosed), and season. Submit our simple form above to receive your personalized quote by email."
             },
             {
                 question: "How does snowbird car shipping work from NY to FL?",
@@ -118,10 +118,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Los Angeles",
         toState: "CA",
         seoTitle: "Houston to Los Angeles Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship a vehicle from Houston, TX to Los Angeles, CA with Road America Auto Transport. Trusted I-10 cross-country car haulers. Fast, reliable, door-to-door shipping.",
+        seoDescription: "Ship a vehicle from Houston, TX to Los Angeles, CA with Road America Auto Transport. Door-to-door I-10 cross-country car shipping with clear pricing and personal support.",
         h1Title: "Houston to Los Angeles",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Transporting a car across the Southwest from Houston to Los Angeles covers over 1,500 miles along Interstate 10. Whether moving for work, buying a vehicle remotely, or shipping a fleet, Road America Auto Transport provides dependable door-to-door auto transport with complete insurance coverage.",
+        introductoryCopy: "Transporting a car across the Southwest from Houston to Los Angeles covers over 1,500 miles along Interstate 10. Whether moving for work, buying a vehicle remotely, or shipping a fleet, Road America Auto Transport coordinates door-to-door auto transport with licensed, insured carriers.",
         approximateDistance: "1,550 miles",
         estimatedTransitTime: "4 - 6 days",
         majorPickupAreas: ["Downtown Houston", "The Woodlands", "Katy", "Sugar Land", "Pearland", "Spring"],
@@ -155,7 +155,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Houston",
         toState: "TX",
         seoTitle: "Los Angeles to Houston Car Shipping | Road America Auto Transport",
-        seoDescription: "Reliable car transport from Los Angeles, CA to Houston, TX. Top-rated I-10 auto transport carriers, fully insured door-to-door service with instant quotes.",
+        seoDescription: "Car transport from Los Angeles, CA to Houston, TX. Door-to-door I-10 auto transport with licensed carriers and free quotes by email.",
         h1Title: "Los Angeles to Houston",
         h1Subtitle: "Car Shipping Services",
         introductoryCopy: "Shipping your car eastward from Los Angeles to Houston requires experienced long-haul car carriers familiar with Southern California departures and Texas drop-offs. Road America Auto Transport manages every step of your shipment from LA County to Greater Houston.",
@@ -192,10 +192,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Miami",
         toState: "FL",
         seoTitle: "Los Angeles to Miami Car Shipping | Road America Auto Transport",
-        seoDescription: "Coast-to-coast car shipping from Los Angeles, CA to Miami, FL. Premium door-to-door auto transport. Fully insured, transparent pricing.",
+        seoDescription: "Coast-to-coast car shipping from Los Angeles, CA to Miami, FL. Door-to-door auto transport with licensed carriers and transparent pricing.",
         h1Title: "Los Angeles to Miami",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Coast-to-coast car shipping from Southern California to South Florida spans over 2,700 miles across the heart of the southern United States. Road America Auto Transport delivers seamless, fully insured coast-to-coast auto transport between Los Angeles and Miami.",
+        introductoryCopy: "Coast-to-coast car shipping from Southern California to South Florida spans over 2,700 miles across the heart of the southern United States. Road America Auto Transport coordinates coast-to-coast auto transport between Los Angeles and Miami with licensed, insured carriers.",
         approximateDistance: "2,730 miles",
         estimatedTransitTime: "7 - 9 days",
         majorPickupAreas: ["Downtown LA", "Beverly Hills", "Santa Monica", "Orange County", "Glendale", "Burbank"],
@@ -213,8 +213,8 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
                 answer: "Coast-to-coast vehicle shipping from LA to Miami usually takes 7 to 9 days due to the 2,730-mile distance."
             },
             {
-                question: "Do you provide real-time updates during the trip?",
-                answer: "Yes, our status tracking portal and customer dispatch support keep you updated throughout the journey."
+                question: "Will I get updates during the trip?",
+                answer: "Yes. Our team keeps you updated, and you can check your shipment status on our tracking page."
             }
         ],
         relatedRouteSlugs: ["miami-to-los-angeles", "los-angeles-to-houston", "los-angeles-to-atlanta", "houston-to-miami"]
@@ -229,10 +229,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Los Angeles",
         toState: "CA",
         seoTitle: "Miami to Los Angeles Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship your car coast-to-coast from Miami, FL to Los Angeles, CA. Fully insured, top-rated auto transport. Get a free instant quote today.",
+        seoDescription: "Ship your car coast-to-coast from Miami, FL to Los Angeles, CA. Door-to-door auto transport with licensed carriers. Get a free quote today.",
         h1Title: "Miami to Los Angeles",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Shipping a vehicle cross-country from South Florida to Southern California requires dedicated long-haul auto transport professionals. Road America Auto Transport handles your Miami to LA vehicle transport with precision, full insurance coverage, and clear communication.",
+        introductoryCopy: "Shipping a vehicle cross-country from South Florida to Southern California requires dedicated long-haul auto transport professionals. Road America Auto Transport coordinates your Miami to LA vehicle transport with licensed, insured carriers and clear communication.",
         approximateDistance: "2,730 miles",
         estimatedTransitTime: "7 - 9 days",
         majorPickupAreas: ["Miami", "Fort Lauderdale", "Boca Raton", "Coral Gables", "Doral", "Hollywood"],
@@ -251,7 +251,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             },
             {
                 question: "Is my car covered by insurance during cross-country shipping?",
-                answer: "Yes, every carrier in our carrier network holds active cargo insurance coverage protecting your vehicle throughout transport."
+                answer: "Carriers we work with must maintain cargo and liability insurance. Coverage is provided by the carrier’s policy and is subject to its terms, conditions, and deductibles."
             }
         ],
         relatedRouteSlugs: ["los-angeles-to-miami", "miami-to-houston", "miami-to-new-york", "atlanta-to-los-angeles"]
@@ -266,7 +266,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Atlanta",
         toState: "GA",
         seoTitle: "Los Angeles to Atlanta Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship your car from Los Angeles, CA to Atlanta, GA. Reliable cross-country auto haulers. Door-to-door, fully insured auto shipping.",
+        seoDescription: "Ship your car from Los Angeles, CA to Atlanta, GA. Door-to-door cross-country auto shipping with licensed carriers.",
         h1Title: "Los Angeles to Atlanta",
         h1Subtitle: "Car Shipping Services",
         introductoryCopy: "Connecting the West Coast film and business centers with Atlanta, Georgia, Road America Auto Transport provides efficient cross-country vehicle shipping along I-10 and I-20 corridors. We service private vehicle owners, corporate transfers, and dealership moves.",
@@ -303,7 +303,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Los Angeles",
         toState: "CA",
         seoTitle: "Atlanta to Los Angeles Car Shipping | Road America Auto Transport",
-        seoDescription: "Safe, fast car shipping from Atlanta, GA to Los Angeles, CA. Premier auto haulers, fully insured door-to-door shipping. Get your instant quote now.",
+        seoDescription: "Car shipping from Atlanta, GA to Los Angeles, CA. Door-to-door auto transport with licensed carriers. Get your free quote now.",
         h1Title: "Atlanta to Los Angeles",
         h1Subtitle: "Car Shipping Services",
         introductoryCopy: "Moving a vehicle from Metro Atlanta to Los Angeles? Road America Auto Transport specializes in westbound cross-country vehicle shipping across the southern US highway network, ensuring safe delivery from Georgia to California.",
@@ -340,10 +340,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Miami",
         toState: "FL",
         seoTitle: "Houston to Miami Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship a car from Houston, TX to Miami, FL. Direct Gulf Coast auto shipping along I-10 and I-75. Fully insured door-to-door car transport.",
+        seoDescription: "Ship a car from Houston, TX to Miami, FL. Gulf Coast auto shipping along I-10 and I-75. Door-to-door car transport with licensed carriers.",
         h1Title: "Houston to Miami",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Shipping a car along the Gulf Coast corridor from Houston to Miami spans approximately 1,180 miles. Road America Auto Transport connects Texas and Florida with quick, fully insured door-to-door car shipping options.",
+        introductoryCopy: "Shipping a car along the Gulf Coast corridor from Houston to Miami spans approximately 1,180 miles. Road America Auto Transport connects Texas and Florida with door-to-door car shipping options.",
         approximateDistance: "1,180 miles",
         estimatedTransitTime: "3 - 5 days",
         majorPickupAreas: ["Houston", "Katy", "Sugar Land", "The Woodlands", "Pearland", "Pasadena"],
@@ -354,7 +354,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             "Open multi-car carrier vs enclosed transport options.",
             "Vehicle operable status."
         ],
-        seasonalConsiderations: "Summer hurricane season along the Gulf Coast can occasionally require brief weather monitoring, but carriers operate smoothly year-round.",
+        seasonalConsiderations: "Summer hurricane season along the Gulf Coast can occasionally affect timing. Carriers operate on this route year-round.",
         faqContent: [
             {
                 question: "How long does car shipping take from Houston to Miami?",
@@ -362,7 +362,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             },
             {
                 question: "What is included in my auto transport quote?",
-                answer: "Our quotes include complete door-to-door pickup and delivery, full cargo insurance, all taxes and toll surcharges, with zero hidden fees."
+                answer: "Your quote covers door-to-door transport between your pickup and delivery locations, including fuel and tolls, with no hidden fees. Your written quote shows exactly what is included."
             }
         ],
         relatedRouteSlugs: ["miami-to-houston", "houston-to-los-angeles", "new-york-to-miami", "orlando-to-miami"]
@@ -377,7 +377,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Houston",
         toState: "TX",
         seoTitle: "Miami to Houston Car Shipping | Road America Auto Transport",
-        seoDescription: "Direct car transport from Miami, FL to Houston, TX. Reliable auto haulers, fully insured door-to-door shipping with instant free quotes.",
+        seoDescription: "Direct car transport from Miami, FL to Houston, TX. Door-to-door auto shipping with licensed carriers and free quotes by email.",
         h1Title: "Miami to Houston",
         h1Subtitle: "Car Shipping Services",
         introductoryCopy: "Need your car moved west from Miami to Houston? Road America Auto Transport offers direct Gulf Coast auto transport. We handle single vehicles, luxury sports cars, and dealership inventory with unmatched care and speed.",
@@ -399,7 +399,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             },
             {
                 question: "Are there any hidden fees in your quote?",
-                answer: "Never. The quote you receive from Road America is 100% transparent and covers insurance, fuel, tolls, and door-to-door service."
+                answer: "No. Your written quote shows your total price and payment terms before you book, including fuel, tolls, and door-to-door service."
             }
         ],
         relatedRouteSlugs: ["houston-to-miami", "miami-to-los-angeles", "miami-to-new-york", "miami-to-orlando"]
@@ -414,10 +414,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Miami",
         toState: "FL",
         seoTitle: "Atlanta to Miami Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship a car from Atlanta, GA to Miami, FL. Direct I-75 south auto transport corridor. Fast, fully insured, door-to-door car shipping.",
+        seoDescription: "Ship a car from Atlanta, GA to Miami, FL. I-75 south auto transport corridor. Door-to-door car shipping with licensed carriers.",
         h1Title: "Atlanta to Miami",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "The Atlanta to Miami transport lane is one of the Southeast's most popular shipping routes. Running straight south along Interstate 75, Road America Auto Transport delivers quick 2 to 3 day transit for personal vehicles, dealership moves, and relocations.",
+        introductoryCopy: "The Atlanta to Miami transport lane is one of the Southeast's most popular shipping routes. Running straight south along Interstate 75, Transit typically takes 2 to 3 days after pickup for personal vehicles, dealership moves, and relocations.",
         approximateDistance: "660 miles",
         estimatedTransitTime: "2 - 3 days",
         majorPickupAreas: ["Atlanta", "Buckhead", "Alpharetta", "Marietta", "Duluth", "Sandy Springs"],
@@ -462,14 +462,14 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         routeSpecificPricingFactors: [
             "Short intrastate transport (230 miles).",
             "Toll surcharges along Florida's Turnpike.",
-            "Same-day or next-day driver dispatch availability.",
+            "Pickup timing and carrier availability.",
             "Single-car flatbed vs multi-car carrier options."
         ],
         seasonalConsiderations: "Year-round high demand driven by tourism, seasonal residents, and vehicle sales across Central and South Florida.",
         faqContent: [
             {
                 question: "How long does car shipping take from Orlando to Miami?",
-                answer: "Intrastate shipping from Orlando to Miami is extremely quick—usually completed within 1 to 2 days."
+                answer: "Intrastate shipping from Orlando to Miami is usually completed within 1 to 2 days after pickup."
             },
             {
                 question: "Can I ship a car bought at an auction or dealership in Orlando?",
@@ -502,7 +502,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             "Open multi-vehicle transport vs enclosed trailer options.",
             "Operable status of vehicle."
         ],
-        seasonalConsiderations: "High availability year-round with frequent daily truck dispatches between South and Central Florida.",
+        seasonalConsiderations: "Carrier availability between South and Central Florida is generally good year-round.",
         faqContent: [
             {
                 question: "How fast will my car arrive in Orlando from Miami?",
@@ -525,10 +525,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Charlotte",
         toState: "NC",
         seoTitle: "Miami to Charlotte Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship a car from Miami, FL to Charlotte, NC. Fast I-95 / I-77 auto shipping corridor. Fully insured door-to-door car transport.",
+        seoDescription: "Ship a car from Miami, FL to Charlotte, NC. I-95 / I-77 auto shipping corridor. Door-to-door car transport with licensed carriers.",
         h1Title: "Miami to Charlotte",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Connecting South Florida with North Carolina's major financial hub, Road America Auto Transport provides premier car shipping from Miami to Charlotte. Enjoy smooth door-to-door transport with hand-calculated quotes by ASE Master Techs.",
+        introductoryCopy: "Connecting South Florida with North Carolina's major financial hub, Road America Auto Transport arranges car shipping from Miami to Charlotte, with door-to-door transport, clear pricing, and personal support.",
         approximateDistance: "725 miles",
         estimatedTransitTime: "2 - 4 days",
         majorPickupAreas: ["Miami", "Fort Lauderdale", "Coral Gables", "Boca Raton", "West Palm Beach"],
@@ -547,7 +547,7 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
             },
             {
                 question: "Is my vehicle insured on the truck from FL to NC?",
-                answer: "Yes, all our licensed carriers carry comprehensive cargo insurance coverage."
+                answer: "Carriers we work with must maintain cargo and liability insurance. Coverage is provided by the carrier’s policy and is subject to its terms, conditions, and deductibles."
             }
         ],
         relatedRouteSlugs: ["charlotte-to-miami", "miami-to-new-york", "atlanta-to-miami", "new-york-to-miami"]
@@ -562,10 +562,10 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
         toCity: "Miami",
         toState: "FL",
         seoTitle: "Charlotte to Miami Car Shipping | Road America Auto Transport",
-        seoDescription: "Ship your car from Charlotte, NC to Miami, FL. Direct Southeast auto transport. Door-to-door fully insured vehicle delivery with instant quote.",
+        seoDescription: "Ship your car from Charlotte, NC to Miami, FL. Southeast auto transport. Door-to-door vehicle delivery with licensed carriers and a free quote.",
         h1Title: "Charlotte to Miami",
         h1Subtitle: "Car Shipping Services",
-        introductoryCopy: "Relocating or transporting a vehicle south from Charlotte to Miami? Road America Auto Transport connects the Carolinas to South Florida with fast, insured auto transport along I-77 South and I-95 South.",
+        introductoryCopy: "Relocating or transporting a vehicle south from Charlotte to Miami? Road America Auto Transport connects the Carolinas to South Florida with door-to-door auto transport along I-77 South and I-95 South.",
         approximateDistance: "725 miles",
         estimatedTransitTime: "2 - 4 days",
         majorPickupAreas: ["Charlotte", "Ballantyne", "Huntersville", "Concord", "Gastonia", "Rock Hill"],
