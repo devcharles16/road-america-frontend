@@ -21,6 +21,7 @@ import {
   type RunningCondition,
   type TransportType,
 } from "../services/shipmentsService";
+import { trackQuoteLead } from "../lib/metaPixel";
 
 type FormState = {
   pickupCity: string;
@@ -220,6 +221,8 @@ export default function HomeQuoteForm() {
 
       setCreatedQuote(created);
       setShowSuccess(true);
+      // Meta Lead: only after the backend saved the quote; never throws.
+      trackQuoteLead(created.referenceId);
 
       // Best-effort notification, exactly as /quote: logged on failure, never retried, and the
       // customer is not asked to resubmit (the quote already exists).
@@ -419,7 +422,7 @@ export default function HomeQuoteForm() {
 
         <ul className="reassure">
           <li>No credit card needed for a quote</li>
-          <li>No payment collected until dispatch</li>
+          <li>Clear pricing before you book</li>
           <li>We never sell your information</li>
           <li>We never spam</li>
         </ul>

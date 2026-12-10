@@ -444,6 +444,7 @@ const CAPTURE_STATUS_LABELS = {
   no_active_authorization: 'Failed',
   // Refused before any Stripe call; the reason is written to Capture Error.
   assignment_not_confirmed: 'Failed',
+  cancellation_requested: 'Failed',
 };
 
 async function setCaptureProperties(ticketId, { result, amountCents, capturedAt, error }) {
@@ -463,6 +464,167 @@ async function setCaptureProperties(ticketId, { result, amountCents, capturedAt,
   if (!res.ok) {
     throw new Error(`HubSpot ticket update failed (${res.status}): ${await res.text()}`);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Booking cancellation (HubSpot "Cancellation Request" = Cancel).
+//
+// Defaults are the values VERIFIED in the Road America HubSpot portal (read-only API reads of the
+// ticket property definitions and the "Road America - Lead Intake" pipeline, 2026-12-06). Each can
+// be overridden by the environment variable shown. See CANCELLATION_SETUP.md. Anything missing or
+// unknown fails closed: the cancellation is still recorded and the hold still released, but
+// Cancellation Status is never set to Completed. (Moving the ticket to Customer Canceled is done
+// by a HubSpot workflow when Cancellation Status becomes Completed, not by this server.)
+//   HUBSPOT_CANCELLATION_REQUEST_PROPERTY     internal name of "Cancellation Request"
+//   HUBSPOT_CANCELLATION_CANCEL_LABEL         option LABEL meaning cancel (default "Cancel")
+//   HUBSPOT_CD_LISTING_ID_PROPERTY            internal name of the Central Dispatch Listing ID
+//   HUBSPOT_CD_POSTING_STATUS_PROPERTY        internal name of the posting status property
+//   HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES    internal value(s) of "Not Posted" ONLY. Blank,
+//                                             Posting, Posted, Failed and unknown never qualify.
+//   Carrier assignment (at least one source must be configured):
+//   HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS          stage ids where no carrier can be assigned yet
+//   HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS        stage ids for Assigned/Dispatched and every later stage
+//   HUBSPOT_CARRIER_ASSIGNMENT_FIELDS         JSON list of verified fields, each interpreted by type:
+//     [{"property":"x","type":"boolean"},                                  true=assigned, false=not
+//      {"property":"y","type":"enumeration","assigned":["v1"],"notAssigned":["v2"]},
+//      {"property":"z","type":"text"}]                                     non-blank=assigned
+//     Blank is "unknown" unless the entry sets "blank":"not_assigned". Any other value is unknown.
+// Verified defaults ("Road America - Lead Intake" pipeline 772900939). Stages in neither list —
+// Follow-Up, No Response/Dead Lead, Customer Canceled, Ticket Closed, and every stage of other
+// pipelines — are "unknown": the payment is still handled but the cancellation is not completed.
+export const VERIFIED_CANCELLATION_DEFAULTS = Object.freeze({
+  requestProperty: 'cancellation_request',
+  listingIdProperty: 'central_dispatch_listing_id',
+  postingStatusProperty: 'central_dispatch_posting_status',
+  postingNeverPostedValues: ['Not Posted'],
+  preAssignmentStageIds: [
+    '1129719714', // New Request
+    '1130078584', // Quote Sent
+    '1130078586', // Ready to Book
+    '1331037006', // Future Booking
+    '1130078587', // Invoice Sent
+    '1130078588', // Invoice Paid
+    '1232239133', // Posted to load board (listing/posting checks still apply)
+  ],
+  carrierAssignedStageIds: [
+    '1130078589', // Assigned / Dispatched
+    '1232265531', // Picked Up
+    '1130078590', // Delivered
+  ],
+});
+
+// Result properties written by this flow (verified to exist with these internal names/values):
+export const CANCELLATION_STATUS_PROPERTY = 'cancellation_status'; // dropdown
+export const CANCELLATION_RESULT_PROPERTY = 'cancellation_result'; // multi-line text
+export const CANCELLATION_STATUS_VALUES = { in_progress: 'in_progress', action_required: 'action_required', completed: 'completed' };
+
+/**
+ * Parses HUBSPOT_CARRIER_ASSIGNMENT_FIELDS. Returns { fields, error }; on any malformed entry the
+ * whole setting is rejected (error set, fields empty) so a typo can never read as "not assigned".
+ */
+export function parseCarrierAssignmentFields(raw) {
+  if (raw == null || String(raw).trim() === '') return { fields: [], error: null };
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { fields: [], error: 'HUBSPOT_CARRIER_ASSIGNMENT_FIELDS is not valid JSON.' };
+  }
+  if (!Array.isArray(parsed)) return { fields: [], error: 'HUBSPOT_CARRIER_ASSIGNMENT_FIELDS must be a JSON list.' };
+  const fields = [];
+  for (const f of parsed) {
+    const property = typeof f?.property === 'string' ? f.property.trim() : '';
+    const type = f?.type;
+    const blank = f?.blank === undefined ? 'unknown' : f.blank;
+    const okList = (v) => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
+    if (!property || !['boolean', 'enumeration', 'text'].includes(type) || !['unknown', 'not_assigned'].includes(blank)
+      || !okList(f.assigned) || !okList(f.notAssigned)
+      || (type === 'enumeration' && !(f.assigned?.length && f.notAssigned?.length))) {
+      return { fields: [], error: `HUBSPOT_CARRIER_ASSIGNMENT_FIELDS has an invalid entry: ${JSON.stringify(f)}` };
+    }
+    fields.push({ property, type, blank, assigned: f.assigned || [], notAssigned: f.notAssigned || [] });
+  }
+  return { fields, error: null };
+}
+
+export function getCancellationConfig(env = process.env) {
+  const D = VERIFIED_CANCELLATION_DEFAULTS;
+  // Unset -> verified default; set (even to empty) -> exactly what was set (empty disables).
+  const text = (name, fallback) => (env[name] === undefined ? fallback : env[name].trim() || null);
+  const list = (name, fallback) =>
+    env[name] === undefined ? [...fallback] : String(env[name]).split(',').map((s) => s.trim()).filter(Boolean);
+  const carrierFields = parseCarrierAssignmentFields(env.HUBSPOT_CARRIER_ASSIGNMENT_FIELDS);
+  return {
+    requestProperty: text('HUBSPOT_CANCELLATION_REQUEST_PROPERTY', D.requestProperty),
+    cancelLabel: env.HUBSPOT_CANCELLATION_CANCEL_LABEL?.trim() || 'Cancel',
+    listingIdProperty: text('HUBSPOT_CD_LISTING_ID_PROPERTY', D.listingIdProperty),
+    postingStatusProperty: text('HUBSPOT_CD_POSTING_STATUS_PROPERTY', D.postingStatusProperty),
+    postingNeverPostedValues: list('HUBSPOT_CD_POSTING_NEVER_POSTED_VALUES', D.postingNeverPostedValues),
+    preAssignmentStageIds: list('HUBSPOT_PRE_ASSIGNMENT_STAGE_IDS', D.preAssignmentStageIds),
+    carrierAssignedStageIds: list('HUBSPOT_CARRIER_ASSIGNED_STAGE_IDS', D.carrierAssignedStageIds),
+    carrierAssignmentFields: carrierFields.fields,
+    carrierAssignmentFieldsError: carrierFields.error,
+  };
+}
+
+/** Ticket id for a reference only when exactly one ticket has that Quote Number. */
+export async function findUniqueTicketIdForReference(referenceId) {
+  return findTicketIdByQuoteNumber(referenceId);
+}
+
+/**
+ * Reads the ticket's current values directly from HubSpot (never from the Zap payload).
+ * Throws on any failure: the caller must not act without confirmed ticket data.
+ */
+export async function getTicketForCancellation(ticketId, config = getCancellationConfig()) {
+  const names = [
+    QUOTE_NUMBER_PROPERTY,
+    CUSTOMER_CARD_HOLD_STATUS_PROPERTY,
+    'hs_pipeline_stage',
+    config.requestProperty,
+    config.listingIdProperty,
+    config.postingStatusProperty,
+    ...(config.carrierAssignmentFields || []).map((f) => f.property),
+  ].filter(Boolean);
+  const res = await fetchWithTimeout(
+    `${HUBSPOT_API_BASE}/crm/v3/objects/tickets/${encodeURIComponent(ticketId)}?properties=${names.map(encodeURIComponent).join(',')}`,
+    { method: 'GET', headers: { Authorization: `Bearer ${getToken()}` } }
+  );
+  if (!res.ok) throw new Error(`HubSpot ticket read failed for ${ticketId} (HTTP ${res.status})`);
+  const data = await res.json();
+  return { id: String(data.id), properties: data.properties || {} };
+}
+
+const optionValueCache = new Map();
+/** Internal value of the option with this exact label on a ticket property (cached). Throws if absent. */
+export async function getTicketOptionValueByLabel(propertyName, label) {
+  const key = `${propertyName}\u0000${label}`;
+  if (optionValueCache.has(key)) return optionValueCache.get(key);
+  const res = await fetchWithTimeout(`${HUBSPOT_API_BASE}/crm/v3/properties/tickets/${encodeURIComponent(propertyName)}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error(`HubSpot property lookup failed for ${propertyName} (HTTP ${res.status})`);
+  const data = await res.json();
+  const option = (data.options || []).find((o) => o.label === label);
+  if (!option) throw new Error(`No option labeled "${label}" on ticket property ${propertyName}.`);
+  optionValueCache.set(key, option.value);
+  return option.value;
+}
+
+/**
+ * Writes the cancellation result to the ticket in one PATCH (Cancellation Status, Cancellation
+ * Result, and Customer Card Hold Status when the hold is gone). Never moves the ticket's stage:
+ * a HubSpot workflow does that when Cancellation Status becomes "completed". Never throws.
+ */
+export async function writeCancellationOutcome(ticketId, referenceId, { cancellationStatus, message, cardHoldStatus }) {
+  const properties = {
+    [CANCELLATION_STATUS_PROPERTY]: CANCELLATION_STATUS_VALUES[cancellationStatus],
+    [CANCELLATION_RESULT_PROPERTY]: message,
+  };
+  if (cardHoldStatus) properties[CUSTOMER_CARD_HOLD_STATUS_PROPERTY] = cardHoldStatus;
+  const propertiesWritten = await patchPropertiesSafely(ticketId, referenceId, properties);
+  return { propertiesWritten };
 }
 
 /**

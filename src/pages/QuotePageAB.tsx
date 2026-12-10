@@ -12,6 +12,7 @@ import { rankSuggestions } from "../services/vehicleSearch";
 import { isKnownMakeOrAlias } from "../services/vehicleCatalog";
 import { ChevronRight, ChevronLeft, CheckCircle2, Loader2, Search } from "lucide-react";
 import { Link } from "react-router-dom";
+import { trackQuoteLead } from "../lib/metaPixel";
 
 type QuoteFormState = {
   pickupCity: string;
@@ -168,6 +169,8 @@ const QuotePageAB = () => {
         vehicleHeightMod: form.vehicleHeightMod as any,
         captchaToken,
       });
+      // Meta Lead: only after the backend saved the quote; never throws.
+      trackQuoteLead(created.referenceId);
 
       const pickup = `${form.pickupCity}, ${form.pickupState}`;
       const dropoff = `${form.deliveryCity}, ${form.deliveryState}`;
@@ -247,7 +250,7 @@ const QuotePageAB = () => {
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="text-center mb-10">
               <h1 className="text-3xl md:text-4xl font-semibold mb-3">Car Shipping Made Simple</h1>
-              <p className="text-text-primary text-lg">We price your shipment to get it picked up — not ignored.</p>
+              <p className="text-text-primary text-lg">Tell us about your move. It only takes a minute.</p>
             </div>
 
             <div className="bg-background-warm border border-[#172B3D]/10 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
@@ -624,16 +627,15 @@ const QuotePageAB = () => {
             <div className="w-16 h-16 bg-brand-red/20 rounded-full flex items-center justify-center mb-6">
               <CheckCircle2 className="w-8 h-8 text-brand-red" />
             </div>
-            <h2 className="text-3xl font-semibold mb-2">Good news —</h2>
+            <h2 className="text-3xl font-semibold mb-2">Good news!</h2>
             <p className="text-xl text-text-primary mb-8">We service your route.</p>
 
             <div className="space-y-4 text-left max-w-xs mx-auto mb-10 w-full">
               {[
-                "Licensed & Bonded",
-                "No Bait-and-Switch",
-                "Real Carrier Pricing",
+                "FMCSA-Authorized Broker",
+                "Clear Pricing Before You Book",
                 "Real Human Support",
-                "Rate Lock Available Once Booked"
+                "We Never Sell Your Information"
               ].map((feat, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-brand-red shrink-0" />
@@ -644,7 +646,7 @@ const QuotePageAB = () => {
 
             <div className="bg-[#172B3D]/5 p-4 rounded-xl mb-8 max-w-sm border border-[#172B3D]/10">
               <p className="text-xs text-text-muted leading-relaxed">
-                <strong className="text-text-primary">Did you know?</strong> Many low quotes never get picked up because carriers reject unrealistic pricing. Road America prices shipments to move.
+                <strong className="text-text-primary">Good to know:</strong> Your quote arrives by email with your price and options. We never spam, and our team is here if you have questions.
               </p>
             </div>
 

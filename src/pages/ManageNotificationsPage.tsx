@@ -92,7 +92,7 @@ const ManageNotificationsPage = () => {
               <p className="text-sm text-text-primary">
                 These are optional progress updates for your vehicle shipments
                 (e.g. carrier assigned, in transit, delivered) for{" "}
-                <strong>{email}</strong>. This covers all of your shipments —
+                <strong>{email}</strong>. This covers all of your shipments, so
                 you don't need to set this separately for each one.
               </p>
 

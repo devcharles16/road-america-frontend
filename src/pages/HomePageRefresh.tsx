@@ -42,13 +42,11 @@ const FAQS: Array<[string, string]> = [
   ["Is Road America the company driving the truck?",
     "Road America is an auto transport broker. We arrange your transport with independent motor carriers and coordinate your shipment from booking through delivery."],
   ["What’s the difference between Silver and Gold?",
-    "With Silver, you authorize Road America’s portion at booking and pay the remaining balance directly to your carrier at delivery. With Gold, you authorize the full transportation amount and Road America handles payment to your carrier. You choose after you receive your personalized quote."],
-  ["When will my card be charged?",
-    "Your card is charged only after a carrier accepts your shipment and dispatch is confirmed. Booking places an authorization hold, not a completed charge."],
-  ["What is an authorization hold?",
-    "Your bank temporarily reserves the applicable payment amount. This may appear as a pending transaction and reduce your available balance."],
+    "With Silver, you pay Road America’s portion online and pay the remaining balance directly to your carrier at delivery. With Gold, you make one payment for the full transportation price and Road America pays your carrier. You choose after you receive your personalized quote."],
+  ["When do I pay?",
+    "You aren’t charged until a carrier is confirmed for your shipment. Before you book, checkout shows the amount, when it is charged, and how it may appear on your account."],
   ["Is my payment information secure?",
-    "Pay securely online. Our team never collects your card information over the phone."],
+    "Payments are made through a secure online checkout. Our team never asks for your card details over the phone."],
   ["Is my quote a guaranteed final price?",
     "Your quote shows the price and payment terms for your move. With Gold, your transportation price is locked once your booking is confirmed. Changes to your shipment details may require an updated price, which we will explain before you approve the change."],
   ["Are pickup and delivery dates guaranteed?",
@@ -95,8 +93,8 @@ export default function HomePageRefresh() {
     <div className="ra-home">
       <SEO
         title="Car Shipping. Less Stress. More Peace of Mind."
-        tabTitle="RA Auto Transport"
-        description="Get your car shipping quote by email, typically within minutes. Choose Silver or Gold, book securely online, and pay only when your carrier is dispatched."
+        tabTitle="Road America Auto Transport"
+        description="Get your car shipping quote by email, typically within minutes. Choose Silver or Gold, book online, and get clear updates from booking through delivery."
         canonical="/"
       />
 
@@ -108,7 +106,7 @@ export default function HomePageRefresh() {
           <div className="hero-copy">
             <div className="eyebrow">ROAD AMERICA AUTO TRANSPORT</div>
             <h1>Car shipping.<br />Less stress.<br /><em>More peace of mind.</em></h1>
-            <p>Moving, buying a car, or heading south for the season? Get your quote, choose how you pay, and book securely online. Our team takes care of coordinating your transportation.</p>
+            <p>Moving, buying a car, or heading south for the season? Get your quote, choose how you pay, and book online. Our team coordinates your transportation and keeps you updated.</p>
             <div className="trip-types"><span>Relocations</span><span>Online car purchases</span><span>Seasonal moves</span></div>
             <div className="actions" style={{ marginTop: 24 }}>
               <button className="btn" type="button" onClick={scrollToQuote}>Get my transport quote <span>↗</span></button>
@@ -134,7 +132,7 @@ export default function HomePageRefresh() {
             <svg className="proof-icon" viewBox="0 0 40 44" aria-hidden="true"><rect x="7" y="17" width="26" height="22" rx="4" /><path d="M13 17v-5a7 7 0 0 1 14 0v5M20 24v7" /></svg>
             <div>
               <strong>Secure Online Payments</strong>
-              <p>Authorize your payment at booking. Your card is charged only when your carrier is dispatched.</p>
+              <p>Book through a secure online checkout. Our team never asks for your card details over the phone.</p>
             </div>
           </div>
           <div className="proof-item">
@@ -149,8 +147,8 @@ export default function HomePageRefresh() {
       </section>
       <div className="trust">
         <div className="wrap">
-          <span><i className="tick">✓</i> Self-service quotes, booking &amp; tracking</span>
-          <span><i className="tick">✓</i> No payment collected until dispatch</span>
+          <span><i className="tick">✓</i> Quotes, booking &amp; tracking online</span>
+          <span><i className="tick">✓</i> Clear pricing before you book</span>
           <span><i className="tick">✓</i> Secure online payments</span>
           <span><i className="tick">✓</i> Personal help during office hours</span>
         </div>
@@ -209,19 +207,19 @@ export default function HomePageRefresh() {
           </div>
           <div className="reasons">
             <article className="reason">
-              <span className="num">01 / SELF-SERVICE</span>
+              <span className="num">01 / EASY FROM THE START</span>
               <h3>Your move, on your terms.</h3>
-              <p>Get your quote, book securely, and track your shipment online without unnecessary phone calls or sales pressure.</p>
+              <p>Request your quote, book, and track your shipment online, without sales pressure.</p>
             </article>
             <article className="reason">
               <span className="num">02 / PEOPLE BEHIND THE PROCESS</span>
               <h3>We’re here when you need us.</h3>
-              <p>Enjoy the convenience of self-service with the reassurance of a real team available to help.</p>
+              <p>Prefer to talk it through? Call or message our team and we’ll help you every step of the way.</p>
             </article>
             <article className="reason">
               <span className="num">03 / CAREFUL COORDINATION</span>
               <h3>More than an available truck.</h3>
-              <p>We take carrier selection seriously, coordinate your transportation, and stay with you through delivery.</p>
+              <p>We coordinate your transportation with care, keep you informed, and stay with you through delivery.</p>
             </article>
           </div>
         </div>
@@ -240,10 +238,9 @@ export default function HomePageRefresh() {
               <h3>Silver</h3>
               <p className="subtitle">Cash discount. Split payments.</p>
               <ul>
-                <li>Authorize Road America’s portion at booking.</li>
-                <li>Your card is charged only when we dispatch your carrier.</li>
+                <li>Pay Road America’s portion online.</li>
                 <li>Pay the remaining balance directly to your carrier at delivery.</li>
-                <li>Know your payment breakdown before you book.</li>
+                <li>See your full payment breakdown before you book.</li>
               </ul>
               <button className="btn btn-outline" type="button" onClick={scrollToQuote}>Get my quote ↗</button>
               <small>A practical option when you’re comfortable paying your carrier at delivery.</small>
@@ -253,36 +250,17 @@ export default function HomePageRefresh() {
               <h3>Gold</h3>
               <p className="subtitle">One payment. We handle the rest.</p>
               <ul>
-                <li>Authorize the full transportation amount at booking.</li>
-                <li>Your card is charged only when we dispatch your carrier.</li>
-                <li>Road America handles payment to your carrier.</li>
-                <li>No separate payment to the carrier.</li>
+                <li>One online payment for the full transportation price.</li>
+                <li>Road America pays your carrier.</li>
+                <li>No separate payment at delivery.</li>
+                <li>Your booked price stays the same unless you approve a change.</li>
               </ul>
               <button className="btn" type="button" onClick={scrollToQuote}>Get my quote ↗</button>
-              <small>A convenient option when you’d like Road America to handle carrier payment.</small>
+              <small>A convenient option when you’d like Road America to pay your carrier.</small>
             </article>
           </div>
 
-          <div className="hold" aria-labelledby="holdTitle">
-            <div className="hold-head">
-              <div>
-                <div className="eyebrow" style={{ color: "#a7352c" }}>HOW PAYMENT WORKS</div>
-                <h3 id="holdTitle">Book with confidence. Pay at dispatch.</h3>
-              </div>
-              <div>
-                <p>When you book, your bank temporarily reserves the applicable payment amount. This is an authorization hold, not a completed charge. It may appear as a pending transaction and reduce your available balance.</p>
-                <p>Road America only collects your authorized payment once a carrier accepts your shipment and dispatch is confirmed.</p>
-              </div>
-            </div>
-            <div className="hold-steps">
-              <div><b>01</b><strong>Booking</strong><span>Payment authorized.</span></div>
-              <div><b>02</b><strong>Awaiting carrier</strong><span>No payment collected.</span></div>
-              <div><b>03</b><strong>Carrier dispatched</strong><span>Authorized payment charged.</span></div>
-            </div>
-            <p className="hold-foot">Pay securely online. Our team never collects your card information over the phone.</p>
-          </div>
-
-          <p className="plan-note">Your written quote explains the total price, payment schedule, and terms. Prices and pickup windows depend on your shipment and carrier availability. Any price guarantee must be stated in your written agreement.</p>
+          <p className="plan-note">Your written quote explains your total price, what you pay and when, and the terms that apply. You aren’t charged until a carrier is confirmed for your shipment. Pickup and delivery windows depend on your shipment and carrier availability.</p>
         </div>
       </section>
 
@@ -310,8 +288,8 @@ export default function HomePageRefresh() {
             <div className="eyebrow">FLEET EXPERIENCE. PERSONAL ATTENTION.</div>
             <h2>The discipline of fleet management.<br />The care of a small business.</h2>
             <p>We built Road America because we’re passionate about delivering an excellent customer experience.</p>
-            <p>Drawing on years of automotive and fleet management experience, we wanted to create a better way to ship vehicles — one that gives customers more control, greater transparency, and peace of mind.</p>
-            <p>For those who love the convenience of self-service, we’ve made it easy to get a quote, book securely, and track your shipment online. For those who prefer to speak with someone, our team is here to help.</p>
+            <p>Drawing on years of automotive and fleet management experience, we wanted to create a better way to ship vehicles: clear pricing, honest communication, and peace of mind.</p>
+            <p>It’s easy to request a quote, book, and track your shipment online. If you’d rather talk with someone, our team is here to help.</p>
             <p>However you choose to move, our commitment remains the same.</p>
             <p className="motto">Trust is earned, not sold.</p>
             <div className="signature"><strong>Amilcar Charles</strong><span>Founder · Road America Auto Transport</span></div>
@@ -330,8 +308,8 @@ export default function HomePageRefresh() {
           </div>
           <div className="steps">
             <article><b>01</b><h3>Tell us about your move.</h3><p>Enter your route, vehicle, and timing. Your personalized quote arrives by email, typically within minutes. Some requests need a little more time for our team to review.</p></article>
-            <article><b>02</b><h3>Choose your option.</h3><p>Select Silver or Gold, confirm your shipment details, and securely authorize your payment online.</p></article>
-            <article><b>03</b><h3>We coordinate. You carry on.</h3><p>We arrange your carrier, charge your authorized payment at dispatch, and keep you informed through delivery.</p></article>
+            <article><b>02</b><h3>Choose your option.</h3><p>Select Silver or Gold, confirm your shipment details, and book online.</p></article>
+            <article><b>03</b><h3>We coordinate. You carry on.</h3><p>We coordinate your transportation and keep you informed from pickup through delivery.</p></article>
           </div>
         </div>
       </section>
@@ -346,10 +324,10 @@ export default function HomePageRefresh() {
             <Link className="text-link" to="/first-car-shipment">Read: Your First Car Shipment, Explained ↗</Link>
           </div>
           <ol className="first-steps">
-            <li><b>1</b><span><strong>Request an instant quote.</strong> No credit card needed; it usually arrives by email within minutes.</span></li>
+            <li><b>1</b><span><strong>Request a quote.</strong> No credit card needed. It usually arrives by email within minutes.</span></li>
             <li><b>2</b><span><strong>Choose Gold or Silver.</strong> Gold is one all-inclusive payment. With Silver, you pay part to us and the rest to the carrier at delivery.</span></li>
-            <li><b>3</b><span><strong>Book and authorize payment.</strong> Your bank places a hold. A hold is not a charge.</span></li>
-            <li><b>4</b><span><strong>We arrange your carrier.</strong> Your card is charged only after a carrier accepts and we confirm the assignment.</span></li>
+            <li><b>3</b><span><strong>Confirm and book online.</strong> Review your price, payment, and terms before you book.</span></li>
+            <li><b>4</b><span><strong>We coordinate your transport.</strong> You’ll hear from us with updates as pickup approaches.</span></li>
             <li><b>5</b><span><strong>Prepare, inspect, track.</strong> Get your vehicle ready, inspect it with the driver at pickup, track the move, and inspect it again at delivery.</span></li>
           </ol>
         </div>
@@ -385,7 +363,7 @@ export default function HomePageRefresh() {
       <PhotoCredits />
 
       <div className={`mobile-cta${formInView ? " is-hidden" : ""}`} aria-hidden={formInView || undefined} inert={formInView || undefined}>
-        <a className="btn btn-outline" href={PHONE_HREF}>Call RA</a>
+        <a className="btn btn-outline" href={PHONE_HREF}>Call us</a>
         <Link className="btn btn-outline track-mobile" to="/track">Track</Link>
         <button className="btn" type="button" onClick={scrollToQuote}>Get my quote ↗</button>
       </div>

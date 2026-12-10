@@ -24,6 +24,12 @@ import {
 } from '../utils/bookingDetails.js';
 import { syncCardHoldStatusToHubspot } from '../utils/hubspotTickets.js';
 import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
+import {
+  getCancellationRequest,
+  claimAuthorizationForRelease,
+  finishRelease,
+  saveCancellationProgress,
+} from '../utils/bookingCancellations.js';
 
 const router = express.Router();
 
@@ -130,6 +136,35 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
           await markAmountMismatch(session.id, {
             detail: `PaymentIntent amount ${paymentIntent.amount} does not match currently expected ${expectedCents}`,
           });
+          break;
+        }
+
+        // The booking was canceled while this checkout was still open (the checkout guard only
+        // stops NEW sessions). Release this hold instead of recording it as authorized. The row
+        // is claimed first (pending -> canceling), so this and the cancellation flow never both act.
+        if (await getCancellationRequest(referenceId)) {
+          const row = await getAuthorizationBySession(session.id);
+          if (row?.status === 'pending' && (await claimAuthorizationForRelease(row.id, 'pending'))) {
+            let released = false;
+            try {
+              const canceled = await stripe.paymentIntents.cancel(
+                paymentIntentId,
+                { cancellation_reason: 'requested_by_customer' },
+                { idempotencyKey: `cancel_${row.id}` }
+              );
+              released = canceled?.status === 'canceled';
+            } catch (cancelErr) {
+              console.error(`Could not release hold ${paymentIntentId} for canceled booking ${referenceId}:`, cancelErr.message);
+            }
+            await finishRelease(row.id, released
+              ? { status: 'canceled', reason: 'Released automatically: the booking was canceled before this authorization completed.' }
+              : { status: 'cancel_uncertain', reason: 'Booking canceled while checkout was open; releasing this hold was not confirmed. Check Stripe.' });
+            if (!released) {
+              // Make the next cancellation run re-check payment instead of reusing a final result.
+              await saveCancellationProgress(referenceId, { payment_outcome: null, last_error: 'A hold placed after cancellation could not be released automatically.' })
+                .catch((e) => console.error(`Could not flag cancellation ${referenceId} for re-check:`, e.message));
+            }
+          }
           break;
         }
 

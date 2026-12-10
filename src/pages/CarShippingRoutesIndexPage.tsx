@@ -44,7 +44,7 @@ export default function CarShippingRoutesIndexPage() {
         <div className="bg-brand-dark min-h-screen text-text-primary">
             <SEO
                 title="Car Shipping Routes & City-to-City Auto Transport"
-                description="Explore popular city-to-city car shipping routes across the US. Get estimated transit times, distances, and instant door-to-door auto transport quotes."
+                description="Explore popular city-to-city car shipping routes across the US. Get estimated transit times, distances, and free door-to-door auto transport quotes."
                 canonical="/car-shipping-routes"
                 keywords={[
                     "car shipping routes",
@@ -77,7 +77,7 @@ export default function CarShippingRoutesIndexPage() {
                     </h1>
 
                     <p className="text-base md:text-lg text-text-primary max-w-2xl mx-auto mb-10 leading-relaxed">
-                        Explore our top city-to-city auto transport corridors. Road America provides fully insured, hand-calculated vehicle shipping quotes with zero hidden fees across the United States.
+                        Explore popular city-to-city auto transport routes. Road America provides clear, personalized vehicle shipping quotes with no hidden fees across the United States.
                     </p>
 
                     {/* Search Bar */}
@@ -97,7 +97,7 @@ export default function CarShippingRoutesIndexPage() {
                     <div className="flex flex-wrap justify-center gap-4 text-xs text-text-primary">
                         <div className="flex items-center gap-1.5 bg-[#172B3D]/5 px-3 py-1.5 rounded-full border border-[#172B3D]/10">
                             <ShieldCheck className="w-4 h-4 text-brand-redSoft" />
-                            <span>100% Insured Carriers</span>
+                            <span>Licensed Carriers</span>
                         </div>
                         <div className="flex items-center gap-1.5 bg-[#172B3D]/5 px-3 py-1.5 rounded-full border border-[#172B3D]/10">
                             <Star className="w-4 h-4 text-brand-redSoft fill-current" />
@@ -195,7 +195,7 @@ export default function CarShippingRoutesIndexPage() {
                         Don't see your specific route listed?
                     </h2>
                     <p className="mb-6 opacity-90 text-sm md:text-base">
-                        We ship vehicles between any two cities in all 50 US states. Request an instant quote now!
+                        We ship vehicles between any two cities in all 50 US states. Request your free quote today.
                     </p>
                     <Link
                         to="/quote"

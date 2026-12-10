@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import SEO from "../components/SEO";
 import { trackConversion } from "../lib/analytics";
+import { trackQuoteLead } from "../lib/metaPixel";
 import VehicleSelector from "../components/VehicleSelector";
 import { getRouteBySlug, ROUTES_DATA, type RouteConfig } from "../data/routesData";
 
@@ -202,6 +203,8 @@ export default function RoutePage({ routeId }: RoutePageProps) {
             setCreatedQuote(created);
             setShowSuccessModal(true);
 
+            // Meta Lead: only after the backend saved the quote; never throws.
+            trackQuoteLead(created.referenceId);
             trackConversion("AW-857831655/JjC4CNf4z5YaEKe6x5iD");
 
             const pickup = `${form.pickupCity}, ${form.pickupState}`;
@@ -362,7 +365,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                         <div className="flex flex-wrap gap-3 mb-8">
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <ShieldCheck className="text-brand-redSoft w-4 h-4" />
-                                <span className="text-sm font-medium">Fully Insured</span>
+                                <span className="text-sm font-medium">Licensed Carriers</span>
                             </div>
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <Truck className="text-brand-redSoft w-4 h-4" />
@@ -370,7 +373,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                             </div>
                             <div className="flex items-center gap-2 text-text-primary bg-[#172B3D]/5 px-3 py-1.5 rounded-lg border border-[#172B3D]/5 backdrop-blur-sm">
                                 <CheckCircle2 className="text-brand-redSoft w-4 h-4" />
-                                <span className="text-sm font-medium">No Deposit</span>
+                                <span className="text-sm font-medium">No Card for a Quote</span>
                             </div>
                         </div>
 
@@ -431,7 +434,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                                     <h2 className="text-xl font-bold font-display text-gray-900">Get A Free Quote</h2>
                                     <span className="text-[10px] font-bold text-brand-red bg-brand-red/10 px-2 py-0.5 rounded-full uppercase tracking-wide">Step 1 of 1</span>
                                 </div>
-                                <p className="text-xs text-gray-500">Enter your details below to receive a custom shipping price instantly.</p>
+                                <p className="text-xs text-gray-500">Enter your details below. Your personalized quote usually arrives by email within minutes.</p>
                             </div>
 
                             <form onSubmit={handleSubmit} className="space-y-3">
@@ -606,7 +609,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                                 </button>
 
                                 <p className="text-[9px] text-gray-400 text-center leading-tight">
-                                    No credit card required. Hand-calculated quotes by ASE Master Techs delivered directly to your inbox. No high-pressure calls or spam.
+                                    No credit card required. Your personalized quote is delivered to your inbox. No high-pressure calls or spam.
                                 </p>
 
                                 <div className="flex justify-center pt-2">
@@ -724,7 +727,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                     <div className="grid md:grid-cols-3 gap-8">
                         {[
                             { title: "1. Request a Quote", desc: "Fill out the simple form above to get pricing.", icon: "📝" },
-                            { title: "2. We Assign a Carrier", desc: "We match you with a top-rated, insured driver.", icon: "🚚" },
+                            { title: "2. We Coordinate Your Transport", desc: "We arrange your transport with a licensed, insured carrier and keep you updated.", icon: "🚚" },
                             { title: "3. Door-to-Door Delivery", desc: "Your vehicle is picked up and delivered safely.", icon: "🏡" },
                         ].map((step) => (
                             <div key={step.title} className="group bg-white rounded-2xl p-8 border border-gray-100 shadow-xl shadow-gray-200/50 hover:shadow-2xl hover:shadow-brand-red/5 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
@@ -853,7 +856,7 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                         Ready to ship your car from {route.fromCity} to {route.toCity}?
                     </h2>
                     <p className="mb-6 opacity-90 text-sm md:text-base">
-                        Get your free, no-obligation instant auto transport quote today.
+                        Get your free, no-obligation auto transport quote today.
                     </p>
                     <button
                         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
