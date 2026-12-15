@@ -11,6 +11,10 @@ import {
 import BlogImageUpload from "../components/admin/BlogImageUpload";
 import BlogCorrectionsPanel from "../components/admin/BlogCorrectionsPanel";
 import { buildPostChanges, inlineImageMarkdown, insertAt, type EditorForm } from "../lib/blogEditor";
+import { contentHash, textOf } from "../lib/blogRevisionPack";
+
+const PUBLIC_IMAGE_NOTICE =
+  "Uploaded images are public: anyone with the image link can view it, even while the post is a draft or after the image is removed from the post. Don't upload anything private, such as customer documents, license plates or faces without permission.";
 
 const emptyForm: EditorForm = {
   title: "",
@@ -127,7 +131,11 @@ const AdminBlogPage = () => {
           setNotice("No changes to save.");
           return;
         }
-        savedId = (await adminUpdatePost(editing.id, changes)).id;
+        // Text edits carry the hash of the text this editor loaded, so another
+        // admin's edit made in the meantime is refused (409), not overwritten.
+        const touchesText = "title" in changes || "excerpt" in changes || "content" in changes;
+        const body = touchesText ? { ...changes, expectedHash: await contentHash(textOf(editing)) } : changes;
+        savedId = (await adminUpdatePost(editing.id, body)).id;
       } else {
         savedId = (
           await adminCreatePost({
@@ -328,6 +336,9 @@ const AdminBlogPage = () => {
                   </button>
                 )}
               </div>
+              <p className="text-[10px] font-semibold text-text-primary" data-testid="public-image-notice">
+                {PUBLIC_IMAGE_NOTICE}
+              </p>
               <p className="text-[10px] text-text-supporting">
                 JPEG, PNG or WebP, up to 5 MB. Best at 1200×630 or larger; big photos are resized automatically.
                 {editing ? " Image changes are kept only when you save the post." : ""}
@@ -430,6 +441,7 @@ const AdminBlogPage = () => {
                       disabled={!inlineAlt.trim() || saving}
                       testId="inline-upload"
                     />
+                    <p className="text-[10px] font-semibold text-text-primary">{PUBLIC_IMAGE_NOTICE}</p>
                     {!inlineAlt.trim() && (
                       <p className="text-[10px] text-text-muted">Enter a description first. The image is inserted where your cursor was.</p>
                     )}

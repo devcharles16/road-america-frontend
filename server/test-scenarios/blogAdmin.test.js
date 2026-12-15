@@ -22,8 +22,11 @@ function resetDb() {
   };
   storage = { buckets: { 'blog-images': new Map() } };
 }
+// Runs once, right after the route's first read of a row: simulates another
+// admin's edit landing between the read/hash check and the update.
+let afterRead = null;
 resetDb();
-beforeEach(resetDb);
+beforeEach(() => { resetDb(); afterRead = null; });
 
 function from(table) {
   const st = { filters: [], op: 'select', payload: null, single: null };
@@ -45,6 +48,7 @@ function from(table) {
       return { data: null, error: null };
     }
     const hit = rows.filter(match).map((r) => ({ ...r }));
+    if (afterRead) { const fn = afterRead; afterRead = null; fn(); }
     return { data: st.single ? hit[0] ?? null : hit, error: null };
   };
   const b = {
@@ -53,6 +57,7 @@ function from(table) {
     update(p) { st.op = 'update'; st.payload = p; return b; },
     delete() { st.op = 'delete'; return b; },
     eq(c, v) { st.filters.push((r) => r[c] === v); return b; },
+    is(c, v) { st.filters.push((r) => r[c] === v); return b; },
     order() { return b; },
     maybeSingle() { st.single = 'maybe'; return b; },
     single() { st.single = 'one'; return b; },
@@ -220,6 +225,32 @@ test('expectedHash: matching text updates; text changed since loading returns 40
     { id: body.id, slug: body.slug, status: body.status, publishedAt: body.publishedAt, imageUrl: body.imageUrl },
     { id: 'p1', slug: 'how-to-prepare', status: 'published', publishedAt: ORIGINAL_DATE, imageUrl: null },
   );
+});
+
+test('conflict check is atomic: an edit landing after the hash check is not overwritten (409)', async () => {
+  const before = { title: 'How to Prepare', excerpt: 'Old excerpt', content: 'Body one' };
+  // The concurrent writer changes the text and, like every writer, updated_at.
+  afterRead = () => Object.assign(db.blog_posts[0], { content: 'Concurrent edit', updated_at: '2026-12-15T09:00:00.000Z' });
+  const r = await patch('p1', { title: 'T2', excerpt: 'E2', content: 'C2', expectedHash: contentHash(before) });
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /changed since it was loaded/);
+  assert.equal(db.blog_posts[0].content, 'Concurrent edit');
+  assert.equal(db.blog_posts[0].title, 'How to Prepare');
+});
+
+test('editor saves without a hash are also protected from a concurrent edit (409)', async () => {
+  afterRead = () => Object.assign(db.blog_posts[0], { image_url: 'https://x/other.webp', updated_at: '2026-12-15T09:00:00.000Z' });
+  const r = await patch('p1', { content: 'Mine' });
+  assert.equal(r.status, 409);
+  assert.equal(db.blog_posts[0].content, 'Body one');
+  assert.equal(db.blog_posts[0].image_url, 'https://x/other.webp');
+});
+
+test('rows with no updated_at yet can still be updated (compared with IS NULL)', async () => {
+  db.blog_posts[1].updated_at = null;
+  const r = await patch('p2', { content: 'New' });
+  assert.equal(r.status, 200);
+  assert.ok(db.blog_posts[1].updated_at);
 });
 
 test('PATCH on a missing post is 404', async () => {

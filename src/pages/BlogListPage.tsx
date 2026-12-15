@@ -56,10 +56,11 @@ const BlogListPage = () => {
               >
                 {post.imageUrl && (
                   <div className="aspect-[1200/630] w-full overflow-hidden bg-[#172B3D]/5 sm:aspect-auto sm:h-56">
-                    {/* Decorative here: the card's title, right below, names the article. */}
+                    {/* Saved description when there is one; otherwise decorative,
+                        since the card's title right below names the article. */}
                     <img
                       src={post.imageUrl}
-                      alt=""
+                      alt={post.imageAlt || ""}
                       loading="lazy"
                       decoding="async"
                       className="h-full w-full object-cover"

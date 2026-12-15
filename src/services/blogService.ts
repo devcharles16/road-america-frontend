@@ -48,14 +48,27 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 // PUBLIC
+const LIST_COLUMNS =
+  "id, slug, title, excerpt, status, imageUrl:image_url, publishedAt:published_at, createdAt:created_at, updatedAt:updated_at";
+
+// True when the database doesn't have blog_posts.image_alt yet (before
+// blog_images_setup.sql has been run).
+export function isMissingImageAltColumn(error: { message?: string } | null): boolean {
+  return Boolean(error && /image_alt/.test(String(error.message || "")));
+}
+
 export async function fetchPublishedPosts(): Promise<BlogPost[]> {
-  const { data, error } = await supabase
-    .from("blog_posts")
-    .select(
-      "id, slug, title, excerpt, status, imageUrl:image_url, publishedAt:published_at, createdAt:created_at, updatedAt:updated_at"
-    )
-    .eq("status", "published")
-    .order("published_at", { ascending: false });
+  const query = (columns: string) =>
+    supabase
+      .from("blog_posts")
+      .select(columns)
+      .eq("status", "published")
+      .order("published_at", { ascending: false });
+
+  let { data, error } = await query(`${LIST_COLUMNS}, imageAlt:image_alt`);
+  if (isMissingImageAltColumn(error)) {
+    ({ data, error } = await query(LIST_COLUMNS));
+  }
 
   if (error) {
     console.error("Error fetching posts:", error);

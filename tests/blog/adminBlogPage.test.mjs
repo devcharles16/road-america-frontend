@@ -12,6 +12,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM } from 'jsdom';
 import * as esbuild from 'esbuild';
+import crypto from 'node:crypto';
+const hashOf = (t, e, c) => crypto.createHash('sha256').update([t, e ?? '', c].join('\u0000'), 'utf8').digest('hex');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -33,7 +35,7 @@ function makeApi() {
     async adminUpdatePost(id, body) {
       a.updates.push({ id, body: JSON.parse(JSON.stringify(body)) });
       const p = posts.find((x) => x.id === id);
-      if (body.expectedHash && a.conflictOn === id) throw new Error('This article was changed since it was loaded. Reload it and review before saving.');
+      if (a.conflictOn === id) throw new Error('This article was changed since it was loaded. Reload it and review before saving.');
       for (const k of ['title', 'excerpt', 'content', 'status', 'imageUrl', 'imageAlt', 'slug']) if (k in body) p[k] = body[k];
       p.updatedAt = new Date().toISOString();
       return { ...p };
@@ -190,7 +192,7 @@ test('editing only the text keeps the existing image (image fields are not sent)
   await tick();
   save().click();
   await waitFor(() => api.updates.length === 1, 'update');
-  assert.deepEqual(api.updates[0].body, { content: 'Body one, edited' });
+  assert.deepEqual(api.updates[0].body, { content: 'Body one, edited', expectedHash: hashOf('How to Prepare', 'Old excerpt', 'Body one') });
   assert.equal(api.posts[0].imageUrl, 'https://cdn.test/old.webp');
 });
 
@@ -298,4 +300,23 @@ test('corrections panel: an article edited since review blocks everything', asyn
   assert.match($('[data-testid="corrections-panel"]').textContent, /Nothing can be applied/);
   assert.equal(button('Download backup'), undefined);
   assert.equal(api.updates.length, 0);
+});
+
+test('a text save that conflicts with another edit shows the message and keeps the typed text', async () => {
+  await openPost('How to Prepare');
+  api.conflictOn = 'p1';
+  type($('#blog-content'), 'My unsaved edit');
+  await tick();
+  save().click();
+  await waitFor(() => $$('[role=alert]').some((a) => a.textContent.includes('changed since it was loaded')), 'conflict message');
+  assert.equal($('#blog-content').value, 'My unsaved edit');
+  assert.equal(api.posts[0].content, 'Body one');
+});
+
+test('the editor says uploaded images are public (featured and inline)', async () => {
+  await openPost('How to Prepare');
+  assert.match($('[data-testid="public-image-notice"]').textContent, /Uploaded images are public/);
+  button('+ Insert Image').click();
+  await waitFor(() => $('[data-testid="inline-image-panel"]'), 'inline panel');
+  assert.match($('[data-testid="inline-image-panel"]').textContent, /Uploaded images are public/);
 });

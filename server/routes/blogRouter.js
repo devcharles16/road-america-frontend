@@ -78,6 +78,8 @@ function isMissingAltColumn(error) {
 const ALT_COLUMN_MESSAGE =
   "Image alt text can't be saved until the blog_posts.image_alt column is added (run blog_images_setup.sql).";
 
+const CONFLICT_MESSAGE = "This article was changed since it was loaded. Reload it and review before saving.";
+
 // ---------- PUBLIC ----------
 router.get("/blog", async (_req, res) => {
   try {
@@ -194,9 +196,7 @@ router.patch("/admin/blog/:id", ...adminOnly, async (req, res) => {
     if (!current) return res.status(404).json({ error: "Post not found." });
 
     if (expectedHash !== undefined && expectedHash !== contentHash(current)) {
-      return res.status(409).json({
-        error: "This article was changed since it was loaded. Reload it and review before saving.",
-      });
+      return res.status(409).json({ error: CONFLICT_MESSAGE });
     }
 
     const updates = {};
@@ -217,19 +217,23 @@ router.patch("/admin/blog/:id", ...adminOnly, async (req, res) => {
     if (imageAlt !== undefined) updates.image_alt = normalizeAlt(imageAlt);
     updates.updated_at = new Date().toISOString();
 
-    const { data, error } = await supabase
-      .from("blog_posts")
-      .update(updates)
-      .eq("id", id)
-      .select("*")
-      .single();
+    // Compare-and-swap: the UPDATE only matches if the row still has the
+    // updated_at value read above. Every write through this API sets a new
+    // updated_at, and blog_images_setup.sql adds a trigger that does the same
+    // for any other write, so an edit made between the read (and hash check)
+    // and this statement makes it match nothing instead of being overwritten.
+    // Postgres re-checks the WHERE clause after waiting on a concurrent
+    // writer's row lock, so this is a single atomic check-and-write.
+    let query = supabase.from("blog_posts").update(updates).eq("id", id);
+    query = current.updated_at == null ? query.is("updated_at", null) : query.eq("updated_at", current.updated_at);
+    const { data, error } = await query.select("*").maybeSingle();
 
     if (error) {
       console.error("Error updating blog post:", error);
       if (isMissingAltColumn(error)) return res.status(500).json({ error: ALT_COLUMN_MESSAGE });
       return res.status(500).json({ error: "Failed to update blog post." });
     }
-    if (!data) return res.status(404).json({ error: "Post not found." });
+    if (!data) return res.status(409).json({ error: CONFLICT_MESSAGE });
     return res.json(mapPostRow(data));
   } catch (err) {
     console.error("Unexpected error in PATCH /api/admin/blog/:id:", err);
