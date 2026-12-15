@@ -190,3 +190,15 @@ test("image type comes from the bytes: a .png holding JPEG data is treated as JP
   assert.equal(detectImageType(new Uint8Array([...Buffer.from("GIF89a")])), null);
   assert.equal(detectImageType(new Uint8Array([...Buffer.from("<svg ")])), null);
 });
+
+test("blog_images_setup.sql: trigger body is $$-quoted and all parts are present", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../../blog_images_setup.sql", import.meta.url), "utf8");
+  assert.equal((sql.match(/\$\$/g) || []).length, 2, "function body must be wrapped in a pair of $$");
+  assert.doesNotMatch(sql.replace(/\$\$/g, ""), /\$/, "no stray single $ quotes");
+  assert.match(sql, /add column if not exists image_alt text/);
+  assert.match(sql, /create trigger blog_posts_touch_updated_at\s+before update on public\.blog_posts/);
+  assert.match(sql, /set search_path = ''/);
+  assert.match(sql, /values \('blog-images', 'blog-images', true, 5242880/);
+  assert.match(sql, /on conflict \(id\) do nothing/);
+});

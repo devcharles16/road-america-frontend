@@ -1,4 +1,4 @@
--- Blog images: storage bucket and featured-image alt text.
+-- Blog images: storage bucket, featured-image alt text, edit-conflict trigger.
 -- Run once in the Supabase SQL editor BEFORE deploying the backend change that
 -- adds POST /api/admin/blog/images. Safe to re-run.
 --
@@ -13,14 +13,18 @@ alter table public.blog_posts add column if not exists image_alt text;
 --    updated_at itself (e.g. a dashboard edit) still gets a new updated_at, so
 --    the admin API's compare-and-swap update can detect it.
 create or replace function public.blog_posts_touch_updated_at()
-returns trigger language plpgsql as $
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
 begin
   if new.updated_at is not distinct from old.updated_at then
     new.updated_at := now();
   end if;
   return new;
 end;
-$;
+$$;
+
 drop trigger if exists blog_posts_touch_updated_at on public.blog_posts;
 create trigger blog_posts_touch_updated_at
   before update on public.blog_posts
