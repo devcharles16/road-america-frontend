@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import { Helmet } from "react-helmet-async";
 import { fetchPostBySlug, type BlogPost } from "../services/blogService";
 import SEO from "../components/SEO";
 
 const SITE_URL = "https://www.roadamericatransport.com";
+
+// Images inside article text: load lazily and never overflow on phones.
+const markdownComponents: Components = {
+  img: ({ src, alt, title }) => (
+    <img src={src} alt={alt ?? ""} title={title} loading="lazy" decoding="async" className="h-auto max-w-full" />
+  ),
+};
 
 const BlogPostPage = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -127,17 +134,19 @@ const BlogPostPage = () => {
         )}
 
         {post.imageUrl && (
-          <div className="mt-6 mb-4 rounded-2xl overflow-hidden border border-[#172B3D]/10">
+          <figure className="mt-6 mb-4 aspect-[1200/630] w-full overflow-hidden rounded-2xl border border-[#172B3D]/10 bg-[#172B3D]/5">
             <img
               src={post.imageUrl}
-              alt={post.title}
-              className="w-full max-h-96 object-cover"
+              alt={post.imageAlt || ""}
+              decoding="async"
+              fetchPriority="high"
+              className="h-full w-full object-cover"
             />
-          </div>
+          </figure>
         )}
 
         <article className="mt-6 prose prose-sm max-w-none prose-headings:font-display prose-headings:text-text-primary prose-p:text-text-supporting prose-li:text-text-supporting prose-strong:text-text-primary prose-blockquote:text-text-muted prose-a:text-primary hover:prose-a:text-primary-hover prose-img:rounded-xl">
-          <ReactMarkdown>{post.content}</ReactMarkdown>
+          <ReactMarkdown components={markdownComponents}>{post.content}</ReactMarkdown>
         </article>
 
       </div>
