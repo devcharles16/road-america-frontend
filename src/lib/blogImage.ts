@@ -1,7 +1,7 @@
 // Browser-side image preparation for blog uploads: checks the type, resizes
 // large photos to at most 1600px wide and re-encodes them (WebP, or JPEG where
 // the browser can't encode WebP) so pages load quickly on phones.
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_WIDTH, MAX_UPLOAD_BYTES, describeBytes, scaledSize } from "./blogEditor";
+import { MAX_IMAGE_WIDTH, MAX_UPLOAD_BYTES, describeBytes, detectImageType, scaledSize } from "./blogEditor";
 
 export type PreparedImage = {
   blob: Blob;
@@ -17,12 +17,15 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
 }
 
-export async function prepareBlogImage(file: File): Promise<PreparedImage> {
-  if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+export async function prepareBlogImage(input: File): Promise<PreparedImage> {
+  // Go by the file's bytes, not its name or the browser's guess.
+  const realType = detectImageType(new Uint8Array(await input.slice(0, 12).arrayBuffer()));
+  if (!realType) {
     throw new Error(
-      `"${file.name}" is not a JPEG, PNG or WebP image. iPhone HEIC photos need to be exported as JPEG first.`
+      `"${input.name}" is not a JPEG, PNG or WebP image. iPhone HEIC photos need to be exported as JPEG first.`
     );
   }
+  const file = realType === input.type ? input : new File([input], input.name, { type: realType });
 
   let bitmap: ImageBitmap;
   try {

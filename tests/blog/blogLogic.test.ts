@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { buildPostChanges, inlineImageMarkdown, insertAt, scaledSize } from "../../src/lib/blogEditor.ts";
+import { buildPostChanges, detectImageType, inlineImageMarkdown, insertAt, scaledSize } from "../../src/lib/blogEditor.ts";
 import {
   applyRevisionPlan,
   buildRestorePack,
@@ -181,4 +181,12 @@ test("backup file is a restore pack: importing it after applying puts the old te
   // If only the first was applied before a stop, the second shows as already restored.
   const partial = [corrected[0], posts[1]];
   assert.deepEqual(planRevisionPack(backup, partial).map((p) => p.state), ["ready", "applied"]);
+});
+
+test("image type comes from the bytes: a .png holding JPEG data is treated as JPEG", () => {
+  assert.equal(detectImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])), "image/jpeg");
+  assert.equal(detectImageType(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
+  assert.equal(detectImageType(new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBP")])), "image/webp");
+  assert.equal(detectImageType(new Uint8Array([...Buffer.from("GIF89a")])), null);
+  assert.equal(detectImageType(new Uint8Array([...Buffer.from("<svg ")])), null);
 });

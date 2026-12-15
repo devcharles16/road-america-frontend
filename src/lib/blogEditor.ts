@@ -65,6 +65,17 @@ export function insertAt(content: string, position: number | null, snippet: stri
   return `${before}${lead}${snippet}${tail}${after}`;
 }
 
+// The real image type from the file's first bytes. Browsers guess a file's
+// type from its extension, so a ".png" that actually holds JPEG data would be
+// labelled wrongly; the server checks the bytes and would reject it.
+export function detectImageType(head: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return "image/png";
+  const ascii = (a: number, b: number) => String.fromCharCode(...head.slice(a, b));
+  if (head.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGE_WIDTH = 1600;
