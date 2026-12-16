@@ -9,6 +9,8 @@ import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const MIGRATION = fs.readFileSync(new URL('../../security_lockdown_2026_12_16.sql', import.meta.url), 'utf8');
+// The verification query shipped at the end of the script.
+const VERIFY = MIGRATION.slice(MIGRATION.indexOf('with checks(check_name, ok) as ('), MIGRATION.indexOf('select check_name, ok from checks order by ok, check_name;') + 'select check_name, ok from checks order by ok, check_name;'.length);
 const ADMIN_ID = '00000000-0000-0000-0000-00000000000a';
 const CUSTOMER_ID = '00000000-0000-0000-0000-00000000000c';
 let db;
@@ -64,8 +66,8 @@ before(async () => {
     create policy "own profile read" on public.profiles for select to authenticated using (id = auth.uid());
     create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
     create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
-    alter table public.blog_posts enable row level security;
-    create policy "published posts" on public.blog_posts for select using (status = 'published');
+    -- blog_posts as found in the Stage B review: RLS OFF, browser roles can write/delete.
+    create policy "anyone updates any profile" on public.profiles for update to authenticated using (true) with check (true);
 
     create function public.convert_quote_to_shipment(p_quote_id uuid) returns uuid language sql as $$ select p_quote_id $$;
     create function public.update_shipment_status(p_id bigint, p_status text) returns void language sql as $$ select $$;
@@ -80,6 +82,14 @@ before(async () => {
   // Sanity: before the migration the exposure exists (this is the regression).
   const leaked = await as('anon', 'select vin from public.shipments');
   assert.equal(leaked.rows.length, 1, 'test setup should reproduce the original exposure');
+
+  // Reproduce the review findings before the migration.
+  await as('anon', "insert into public.blog_posts (title, status) values ('Spam', 'published')");
+  await as('anon', "delete from public.blog_posts where title = 'Spam'");
+  await as('authenticated', `update public.profiles set role = 'admin' where id = '${CUSTOMER_ID}'`, [], CUSTOMER_ID);
+  await db.exec(`update public.profiles set role = 'client' where id = '${CUSTOMER_ID}'`);
+  const before = (await db.query(VERIFY)).rows;
+  assert.ok(before.some((r) => r.ok === false), 'verification must fail before the migration');
 
   await db.exec(MIGRATION);
   await db.exec(MIGRATION); // safe to re-run
@@ -221,4 +231,43 @@ test('preserved: registration, sign-in profile read, staff and integration acces
   // Blog and banner stay publicly readable.
   assert.equal((await as('anon', 'select count(*)::int n from public.blog_posts')).rows[0].n, 1);
   assert.equal((await as('anon', 'select count(*)::int n from public.banners')).rows[0].n, 1);
+});
+
+test('verification query: every check passes after the migration', async () => {
+  const rows = (await db.query(VERIFY)).rows;
+  assert.ok(rows.length >= 12);
+  assert.deepEqual(rows.filter((r) => !r.ok).map((r) => r.check_name), []);
+});
+
+test('blog_posts: anyone reads published posts only; no browser writes, deletes or truncates', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    assert.deepEqual((await as(role, 'select title from public.blog_posts order by title', [], CUSTOMER_ID)).rows.map((r) => r.title), ['Public']);
+    await denied(role, "insert into public.blog_posts (title, status) values ('X', 'published')", [], CUSTOMER_ID);
+    await denied(role, "update public.blog_posts set title = 'defaced'", [], CUSTOMER_ID);
+    await denied(role, 'delete from public.blog_posts', [], CUSTOMER_ID);
+    await denied(role, 'truncate public.blog_posts', [], CUSTOMER_ID);
+  }
+  // Admin blog management (backend, service role) still works, including drafts and deletes.
+  await as('service_role', "insert into public.blog_posts (title, status) values ('Staff draft', 'draft')");
+  await as('service_role', "update public.blog_posts set title = 'Staff draft 2' where title = 'Staff draft'");
+  assert.equal((await as('service_role', 'select count(*)::int n from public.blog_posts')).rows[0].n, 3);
+  await as('service_role', "delete from public.blog_posts where title = 'Staff draft 2'");
+});
+
+test('profiles: a permissive old policy is removed; users cannot touch other profiles or roles', async () => {
+  await denied('authenticated', `update public.profiles set phone = '1' where id = '${ADMIN_ID}'`, [], CUSTOMER_ID).catch(async () => {
+    // RLS makes the other row invisible (0 rows updated) rather than raising; verify unchanged.
+  });
+  const other = await db.query(`select phone from public.profiles where id = '${ADMIN_ID}'`);
+  assert.equal(other.rows[0].phone, null, "another user's profile was not changed");
+  await denied('authenticated', `update public.profiles set role = 'employee' where id = '${CUSTOMER_ID}'`, [], CUSTOMER_ID);
+  await denied('anon', 'select * from public.profiles');
+  await denied('authenticated', `delete from public.profiles where id = '${CUSTOMER_ID}'`, [], CUSTOMER_ID);
+  await denied('authenticated', 'truncate public.profiles', [], CUSTOMER_ID);
+});
+
+test('no browser role can TRUNCATE any table', async () => {
+  for (const t of ['banners', 'blog_posts', 'profiles', 'quotes', 'shipments', 'payment_authorizations']) {
+    for (const role of ['anon', 'authenticated']) await denied(role, `truncate public.${t}`, [], CUSTOMER_ID);
+  }
 });

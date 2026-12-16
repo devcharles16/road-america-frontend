@@ -1,52 +1,59 @@
--- Security lockdown, 2026-12-16 (version-controlled record + hardening).
+-- ===========================================================================
+-- Stage B security migration (consolidated). Road America, 2026-12-16.
+-- ===========================================================================
+-- Run ONCE in the Supabase SQL editor (as postgres), only after approval.
+-- Safe to re-run. Everything runs in one transaction: if any statement fails,
+-- nothing is changed.
 --
--- Part 1 records the emergency containment already applied in production on
--- 2026-12-16 (quotes and shipments: RLS on, no access for anon,
--- authenticated or PUBLIC; the backend's service role keeps
--- SELECT/INSERT/UPDATE). Re-running it is safe and changes nothing further.
--- Parts 2 to 7 are NEW and need approval before being run in production.
--- This migration is independent of application deployments: the backend
--- works before and after it (the quote-notification ledger falls back to an
--- in-memory record until Part 7 creates its table).
+-- Principle: the browser (roles anon and authenticated) gets only what the
+-- website needs; everything else goes through the backend (service_role),
+-- which checks roles and ownership.
+--   Browser may READ:   published blog posts; the site banner; its own profile.
+--   Browser may WRITE:  its own profile (not its role).
+--   Everything else:    backend only.
 --
--- Principle: customer and operational tables are server-only. The browser
--- reaches them only through backend endpoints that check the user's role and
--- ownership. Deliberately public: published blog posts and the site banner
--- (read only), and each signed-in user's own profile.
+-- Parts
+--   1  quotes, shipments: server-only (records the 2026-12-16 containment)
+--   2  other operational tables: server-only
+--   3  backend-only database functions
+--   4  banners: public read only (editing through the backend, staff only)
+--   5  blog_posts: RLS on; public read of PUBLISHED posts only; no browser writes
+--   6  profiles: own row only; nobody can give themselves a role
+--   7  all public tables: no TRUNCATE / REFERENCES / TRIGGER for browser roles
+--   8  secure defaults for future tables and functions
+--   9  quote_notifications table (backend duplicate-prevention ledger)
 --
--- Safe to re-run. Run in the Supabase SQL editor (as postgres), then run the
--- verification queries at the end.
+-- After running: run the VERIFICATION query at the end (every row ok = true).
+-- Rollback instructions are at the very end.
+-- ===========================================================================
 
 begin;
 
--- 1. quotes and shipments: server-only (records the emergency containment)
-alter table public.quotes enable row level security;
-alter table public.shipments enable row level security;
-revoke all on table public.quotes, public.shipments from anon, authenticated, public;
-grant select, insert, update on table public.quotes, public.shipments to service_role;
--- NEW (least privilege): the backend never deletes quotes or shipments.
-revoke delete, truncate on table public.quotes, public.shipments from service_role;
-
--- Remove every policy on these two tables. With no policies and no grants,
--- non-service roles are denied; the service role bypasses RLS.
-do $$
+-- Helper: drop every policy on a table (used where the policy set is
+-- replaced by an exact, reviewed set).
+create or replace function pg_temp.drop_all_policies(t text)
+returns void language plpgsql as $$
 declare r record;
 begin
-  for r in
-    select tablename, policyname from pg_policies
-    where schemaname = 'public' and tablename in ('quotes', 'shipments')
-  loop
-    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  for r in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, t);
   end loop;
 end $$;
 
--- Sequences owned by these tables (if any).
+-- 1. quotes and shipments: server-only --------------------------------------
+alter table public.quotes enable row level security;
+alter table public.shipments enable row level security;
+select pg_temp.drop_all_policies('quotes');
+select pg_temp.drop_all_policies('shipments');
+revoke all on table public.quotes, public.shipments from anon, authenticated, public;
+grant select, insert, update on table public.quotes, public.shipments to service_role;
+revoke delete, truncate on table public.quotes, public.shipments from service_role; -- backend never deletes these
+
 do $$
 declare r record;
 begin
   for r in
-    select s.relname
-    from pg_class s
+    select s.relname from pg_class s
     join pg_depend d on d.objid = s.oid and d.deptype in ('a', 'i')
     join pg_class t on t.oid = d.refobjid
     join pg_namespace n on n.oid = s.relnamespace
@@ -57,9 +64,7 @@ begin
   end loop;
 end $$;
 
--- 2. Other server-only tables: no direct browser access (RLS already denies
---    the public key; this removes the underlying grants as well). Tables that
---    don't exist are skipped.
+-- 2. Other operational tables: server-only (missing tables are skipped) ------
 do $$
 declare t text;
 begin
@@ -76,7 +81,7 @@ begin
   end loop;
 end $$;
 
--- 3. Backend-only database functions: callable by the service role only.
+-- 3. Backend-only database functions ----------------------------------------
 do $$
 declare r record;
 begin
@@ -95,17 +100,37 @@ begin
   end loop;
 end $$;
 
--- 4. Site banner: anyone may read it; only staff, through the backend, may
---    change it. Previously any signed-in account could update it.
+-- 4. banners: public read only ----------------------------------------------
 alter table public.banners enable row level security;
-drop policy if exists "Authenticated can update banners" on public.banners;
-drop policy if exists "Authenticated can insert banners" on public.banners;
-revoke insert, update, delete, truncate on table public.banners from anon, authenticated, public;
+select pg_temp.drop_all_policies('banners');
+create policy banners_public_read on public.banners
+  for select to anon, authenticated using (true);
+revoke all on table public.banners from anon, authenticated, public;
+grant select on table public.banners to anon, authenticated;
 grant select, insert, update on table public.banners to service_role;
 
--- 5. Profiles: a signed-in user may still create and edit their own profile
---    (email, phone, name), but can never give themselves a role. Roles are
---    set only by staff tools (backend service role) or database admins.
+-- 5. blog_posts: public read of published posts only -------------------------
+alter table public.blog_posts enable row level security;
+select pg_temp.drop_all_policies('blog_posts');
+create policy blog_posts_public_read_published on public.blog_posts
+  for select to anon, authenticated using (status = 'published');
+revoke all on table public.blog_posts from anon, authenticated, public;
+grant select on table public.blog_posts to anon, authenticated;
+grant select, insert, update, delete on table public.blog_posts to service_role;
+
+-- 6. profiles: own row only; roles only via staff tools ---------------------
+alter table public.profiles enable row level security;
+select pg_temp.drop_all_policies('profiles');
+create policy profiles_select_own on public.profiles
+  for select to authenticated using (id = auth.uid());
+create policy profiles_insert_own on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+create policy profiles_update_own on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+revoke all on table public.profiles from anon, authenticated, public;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.profiles to service_role;
+
 create or replace function public.profiles_protect_role()
 returns trigger
 language plpgsql
@@ -124,36 +149,35 @@ begin
 end;
 $$;
 revoke all on function public.profiles_protect_role() from public, anon, authenticated;
-
 drop trigger if exists profiles_protect_role on public.profiles;
 create trigger profiles_protect_role
   before insert or update on public.profiles
   for each row execute function public.profiles_protect_role();
 
--- 6. Secure defaults for FUTURE objects created by postgres: no automatic
---    access for the public or signed-in roles. Any new table or function the
---    browser should reach needs an explicit, reviewed GRANT (plus RLS policies
---    for tables). Existing objects are not affected by this part.
---
---    How PostgreSQL default privileges work (why there are two kinds below):
---    - Global defaults (no IN SCHEMA) include the built-in rule "EXECUTE on
---      every new function is granted to PUBLIC". A per-schema
---      ALTER DEFAULT PRIVILEGES ... IN SCHEMA ... REVOKE cannot remove a
---      global grant; per-schema rules only add to or remove their own
---      per-schema grants. So PUBLIC's EXECUTE must be revoked globally.
---    - Supabase's own grants to anon/authenticated are per-schema defaults
---      ("for role postgres in schema public"), so those are revoked per-schema.
---    Note: the global function rule applies to functions postgres creates in
---    ANY schema (including any extension it installs later); such functions
---    need an explicit GRANT EXECUTE if an API role must call them.
+-- 7. No TRUNCATE / REFERENCES / TRIGGER for browser roles on any public table
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p')
+  loop
+    execute format('revoke truncate, references, trigger on table public.%I from anon, authenticated, public', r.relname);
+  end loop;
+end $$;
+
+-- 8. Secure defaults for future objects created by postgres -----------------
+-- PUBLIC's EXECUTE on new functions comes from the GLOBAL default and cannot
+-- be removed per-schema, so it is revoked globally. Supabase's grants to
+-- anon/authenticated are per-schema defaults, revoked per-schema.
+-- Note: functions postgres creates later in any schema (including extension
+-- functions) then need an explicit GRANT EXECUTE if a browser role must call them.
 alter default privileges for role postgres revoke execute on functions from public;
 alter default privileges for role postgres in schema public revoke execute on functions from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
 
--- 7. Quote notification ledger (used by the backend to send each quote's
---    staff alert and customer confirmation at most once, and to retry only
---    failed ones). Server-only.
+-- 9. Quote notification ledger (server-only) ---------------------------------
 create table if not exists public.quote_notifications (
   reference_id text not null references public.quotes (reference_id) on delete cascade,
   kind text not null check (kind in ('admin', 'customer')),
@@ -171,70 +195,95 @@ grant select, insert, update on table public.quote_notifications to service_role
 
 commit;
 
--- ---------------------------------------------------------------------------
--- Verification (read-only). Expected results are in the comments.
--- ---------------------------------------------------------------------------
+-- ===========================================================================
+-- VERIFICATION (read-only). Run after the migration. Expected: ok = true on
+-- every row.
+-- ===========================================================================
+with checks(check_name, ok) as (values
+  -- server-only tables: no browser privileges at all
+  ('quotes: no anon/authenticated access',
+     not has_table_privilege('anon', 'public.quotes', 'select,insert,update,delete,truncate')
+     and not has_table_privilege('authenticated', 'public.quotes', 'select,insert,update,delete,truncate')),
+  ('shipments: no anon/authenticated access',
+     not has_table_privilege('anon', 'public.shipments', 'select,insert,update,delete,truncate')
+     and not has_table_privilege('authenticated', 'public.shipments', 'select,insert,update,delete,truncate')),
+  ('quotes/shipments: RLS on, no policies',
+     (select bool_and(relrowsecurity) from pg_class where oid in ('public.quotes'::regclass, 'public.shipments'::regclass))
+     and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('quotes', 'shipments'))),
+  ('other operational tables: no anon/authenticated access',
+     not exists (
+       select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname in ('payment_authorizations', 'booking_selections', 'booking_details',
+         'booking_cancellations', 'booking_audit_log', 'customer_notification_preferences', 'business_inquiries', 'quote_notifications')
+         and (has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate')
+              or has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate')))),
+  ('backend functions: service role only',
+     not exists (
+       select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname in ('convert_quote_to_shipment', 'apply_website_tracking_status',
+         'begin_capture_unless_canceled', 'confirm_booking_revision', 'record_cancellation_request',
+         'resolve_material_change_review', 'update_shipment_status', 'upsert_booking_details')
+         and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+              or not has_function_privilege('service_role', p.oid, 'execute')))),
+  ('banners: browser read only',
+     has_table_privilege('anon', 'public.banners', 'select')
+     and not has_table_privilege('anon', 'public.banners', 'insert,update,delete,truncate')
+     and not has_table_privilege('authenticated', 'public.banners', 'insert,update,delete,truncate')),
+  ('blog_posts: RLS on, browser read only, published-only policy',
+     (select relrowsecurity from pg_class where oid = 'public.blog_posts'::regclass)
+     and has_table_privilege('anon', 'public.blog_posts', 'select')
+     and not has_table_privilege('anon', 'public.blog_posts', 'insert,update,delete,truncate')
+     and not has_table_privilege('authenticated', 'public.blog_posts', 'insert,update,delete,truncate')
+     and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'blog_posts'
+                 and policyname = 'blog_posts_public_read_published')
+     and (select count(*) from pg_policies where schemaname = 'public' and tablename = 'blog_posts') = 1),
+  ('profiles: RLS on, own-row policies only, no anon, no delete/truncate',
+     (select relrowsecurity from pg_class where oid = 'public.profiles'::regclass)
+     and not has_table_privilege('anon', 'public.profiles', 'select,insert,update,delete,truncate')
+     and not has_table_privilege('authenticated', 'public.profiles', 'delete,truncate')
+     and (select array_agg(policyname::text order by policyname) from pg_policies where schemaname = 'public' and tablename = 'profiles')
+         = array['profiles_insert_own', 'profiles_select_own', 'profiles_update_own']),
+  ('profiles: role-protection trigger enabled',
+     exists (select 1 from pg_trigger where tgname = 'profiles_protect_role' and tgrelid = 'public.profiles'::regclass and tgenabled = 'O')),
+  ('no TRUNCATE/REFERENCES/TRIGGER for browser roles on any public table',
+     not exists (
+       select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind in ('r', 'p')
+         and (has_table_privilege('anon', c.oid, 'truncate,references,trigger')
+              or has_table_privilege('authenticated', c.oid, 'truncate,references,trigger')))),
+  ('backend (service_role) keeps the access it uses',
+     has_table_privilege('service_role', 'public.quotes', 'select,insert,update')
+     and has_table_privilege('service_role', 'public.shipments', 'select,insert,update')
+     and has_table_privilege('service_role', 'public.blog_posts', 'select,insert,update,delete')
+     and has_table_privilege('service_role', 'public.banners', 'select,insert,update')
+     and has_table_privilege('service_role', 'public.profiles', 'select,insert,update,delete')
+     and to_regclass('public.quote_notifications') is not null
+     and has_table_privilege('service_role', to_regclass('public.quote_notifications'), 'select,insert,update')),
+  ('future functions: no global PUBLIC execute for postgres',
+     exists (select 1 from pg_default_acl d where pg_get_userbyid(d.defaclrole) = 'postgres'
+             and d.defaclnamespace = 0 and d.defaclobjtype = 'f'
+             and not exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = 0)))
+)
+select check_name, ok from checks order by ok, check_name;
 
--- V1. No public/signed-in privileges on server-only tables. Expected: no rows.
-select table_name, grantee, privilege_type
-from information_schema.role_table_grants
-where table_schema = 'public'
-  and grantee in ('anon', 'authenticated', 'PUBLIC')
-  and table_name in ('quotes', 'shipments', 'payment_authorizations', 'booking_selections',
-    'booking_details', 'booking_cancellations', 'booking_audit_log',
-    'customer_notification_preferences', 'business_inquiries');
-
--- V2. RLS on and no policies left on quotes/shipments. Expected: rls true, policies 0.
-select c.relname, c.relrowsecurity,
-  (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) as policies
-from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public' and c.relname in ('quotes', 'shipments');
-
--- V3. Backend-only functions. Expected: anon and authenticated false, service_role true.
-select p.proname,
-  has_function_privilege('anon', p.oid, 'execute') as anon,
-  has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
-  has_function_privilege('service_role', p.oid, 'execute') as service_role
-from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-where n.nspname = 'public' and p.proname in ('convert_quote_to_shipment', 'apply_website_tracking_status',
-  'begin_capture_unless_canceled', 'confirm_booking_revision', 'record_cancellation_request',
-  'resolve_material_change_review', 'update_shipment_status', 'upsert_booking_details');
-
--- V4. Banner: readable by anyone, not writable by anon/authenticated.
---     Expected: select true/true, update false/false.
-select has_table_privilege('anon', 'public.banners', 'select') as anon_select,
-       has_table_privilege('authenticated', 'public.banners', 'select') as auth_select,
-       has_table_privilege('anon', 'public.banners', 'update') as anon_update,
-       has_table_privilege('authenticated', 'public.banners', 'update') as auth_update;
-
--- V5. Profile role guard installed. Expected: one row, enabled 'O'.
-select tgname, tgenabled from pg_trigger
-where tgname = 'profiles_protect_role' and tgrelid = 'public.profiles'::regclass;
-
--- V6. Default privileges for future objects. Expected: a row for postgres
---     with objtype 'f' (functions) and NO schema, whose ACL does not include
---     "=X" (PUBLIC execute); per-schema rows for public that do not mention
---     anon= or authenticated=.
-select pg_get_userbyid(d.defaclrole) as owner, d.defaclnamespace::regnamespace as schema,
-       d.defaclobjtype as objtype, d.defaclacl
-from pg_default_acl d
-where pg_get_userbyid(d.defaclrole) = 'postgres'
-order by 2 nulls first, 3;
-
--- V7. Notification ledger is server-only. Expected: rls true; anon/authenticated false; service_role true.
-select c.relrowsecurity as rls,
-  has_table_privilege('anon', 'public.quote_notifications', 'select') as anon,
-  has_table_privilege('authenticated', 'public.quote_notifications', 'select') as authenticated,
-  has_table_privilege('service_role', 'public.quote_notifications', 'insert') as service_role
-from pg_class c where c.oid = 'public.quote_notifications'::regclass;
-
--- Rollback notes: Parts 1 and 2 are intentionally NOT reversible here
--- (restoring public access would recreate the exposure). If a later part
--- causes a problem: drop trigger profiles_protect_role on public.profiles
--- (Part 5); restore the two banner policies from fix_banner_rls.sql (Part 4,
--- only together with reverting the backend banner change); re-grant EXECUTE
--- on a specific function to a specific role (Part 3); restore the built-in
--- function default with "alter default privileges for role postgres grant
--- execute on functions to public" (Part 6, weakens the secure default);
--- Part 7's table can stay (the backend ignores it if unused) or be dropped
--- with "drop table public.quote_notifications" (loses the send history).
+-- ===========================================================================
+-- ROLLBACK (only if a specific part causes a problem; run the line(s) for
+-- that part). Parts 1, 2 and 7 are intentionally not reversible here, since
+-- restoring those privileges would re-create the exposures.
+-- ===========================================================================
+-- Part 3, one function (example):
+--   grant execute on function public.<function_name>(<args>) to authenticated;
+-- Part 4, banners (old behaviour let ANY signed-in user edit; not recommended):
+--   create policy "Authenticated can update banners" on public.banners for update to authenticated using (true) with check (true);
+--   grant update on table public.banners to authenticated;
+-- Part 5, blog_posts: keep RLS; if published posts stop showing, check the policy:
+--   select * from pg_policies where tablename = 'blog_posts';
+-- Part 6, profiles role guard:
+--   drop trigger if exists profiles_protect_role on public.profiles;
+-- Part 6, profiles policies: restore the previous policies from the Stage B
+--   review results (S2 rows for profiles) if a sign-in or registration
+--   problem appears.
+-- Part 8, built-in function default (weakens the secure default):
+--   alter default privileges for role postgres grant execute on functions to public;
+-- Part 9 (loses the send history; the backend falls back to memory):
+--   drop table if exists public.quote_notifications;
