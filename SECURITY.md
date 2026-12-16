@@ -57,7 +57,7 @@ For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unle
   - all existing frontend and backend suites.
 - **Hourly monitor** (`.github/workflows/scheduled-checks.yml`): a read-only, count-only check with the public anon key (never a service-role key).
   - **Locked tables** must answer "permission denied", so a granted privilege is caught even when the table is empty.
-  - **Row-protected tables** must show 0 rows. They move to locked once the database hardening migration has run.
+  - Since the Stage B migration (2026-12-16), all 10 operational tables are locked.
   - **Confidential:** this repository and its Actions logs are public, so the check prints only a generic PASS/FAIL line. Details go **privately by email** to the owners (secrets `SECURITY_ALERT_RESEND_API_KEY`, `SECURITY_ALERT_TO`, `SECURITY_ALERT_FROM`). A weekly "running normally" email confirms it's alive.
   - **No public alerts:** never post security findings in public issues, pull requests or logs.
 

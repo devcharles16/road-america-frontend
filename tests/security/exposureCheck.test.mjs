@@ -30,9 +30,12 @@ test('row-protected tables: denied or zero visible rows ok; visible rows exposed
   assert.equal(isExposed(200, '0-292/293'), true);
 });
 
-test('monitor covers quotes and shipments as locked, and the other operational tables', () => {
-  assert.deepEqual(LOCKED, ['quotes', 'shipments']);
-  for (const t of ['payment_authorizations', 'booking_details', 'business_inquiries', 'profiles']) assert.ok(TABLES.includes(t), t);
+test('all 10 operational tables use the strict (locked) check', () => {
+  assert.deepEqual([...LOCKED].sort(), [
+    'booking_audit_log', 'booking_cancellations', 'booking_details', 'booking_selections', 'business_inquiries',
+    'customer_notification_preferences', 'payment_authorizations', 'profiles', 'quotes', 'shipments',
+  ]);
+  assert.equal(TABLES.length, 10);
 });
 
 function runScript(env) {

@@ -12,20 +12,21 @@
 //    signed-in roles, so the expected answer is "permission denied" (401/403).
 //    ANY successful answer, even with 0 rows, means a privilege was granted:
 //    that is reported as an exposure.
-//  - ROW_PROTECTED tables still have privileges and rely on row-level
-//    security, so 0 visible rows is expected until the database hardening
-//    migration (PR #15) runs; after that they move to LOCKED.
+//  - ROW_PROTECTED tables would rely on row-level security only (0 visible
+//    rows expected). Since the Stage B migration (2026-12-16) every
+//    operational table is LOCKED, so this list is empty; it is kept for any
+//    future table that deliberately keeps browser privileges.
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY (public values), REPORT_FILE (optional).
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const LOCKED = ["quotes", "shipments"];
-export const ROW_PROTECTED = [
-  "profiles", "payment_authorizations", "booking_selections", "booking_details",
-  "booking_cancellations", "booking_audit_log", "customer_notification_preferences",
-  "business_inquiries",
+export const LOCKED = [
+  "quotes", "shipments", "profiles", "payment_authorizations", "booking_selections",
+  "booking_details", "booking_cancellations", "booking_audit_log",
+  "customer_notification_preferences", "business_inquiries",
 ];
+export const ROW_PROTECTED = [];
 export const TABLES = [...LOCKED, ...ROW_PROTECTED];
 
 /**
