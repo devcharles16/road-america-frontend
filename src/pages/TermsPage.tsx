@@ -20,12 +20,13 @@ const TermsPage = () => {
           </p>
 
           <p className="mt-6 text-sm leading-6 text-text-primary">
-            These Terms &amp; Conditions (“Terms”) constitute a legally binding
-            agreement between <span className="font-semibold text-text-primary">Road America Auto Transport</span>{" "}
+            These Terms &amp; Conditions (“Terms”) govern the agreement between{" "}
+            <span className="font-semibold text-text-primary">Road America Auto Transport</span>{" "}
             (“Road America Auto Transport,” “we,” “us,” or “our”) and the customer (“Customer,”
-            “you,” or “your”). By requesting services, booking transportation, authorizing a
-            payment, or otherwise authorizing Road America Auto Transport to arrange transportation,
-            you acknowledge that you have read, understood, and agreed to these Terms.
+            “you,” or “your”). Requesting or receiving a quote does not create a binding agreement.
+            These Terms become a legally binding agreement when you accept them during booking or
+            authorize payment for your booking, as described in Section 2. By doing so, you
+            acknowledge that you have read, understood, and agreed to these Terms.
           </p>
         </header>
 
@@ -85,7 +86,7 @@ const TermsPage = () => {
                 <li>• One all-inclusive price, which includes Road America Auto Transport’s broker fee (not an additional charge), the carrier’s transportation charge, and applicable electronic payment processing fees</li>
                 <li>• At booking, you authorize the full all-inclusive amount</li>
                 <li>• Road America Auto Transport pays the assigned carrier; you make no separate payment to the carrier</li>
-                <li>• Once your booking is confirmed, your Gold price is locked, except for a change you approve as described in Section 3.5.</li>
+                <li>• Once your booking is confirmed, your Gold price is locked, except for a change you approve under Sections 3.5 and 3.6.</li>
               </ul>
 
               <div className="mt-4 text-xs text-gold-label">
@@ -622,8 +623,10 @@ const TermsPage = () => {
 
           <div className="rounded-2xl border border-[#172B3D]/10 bg-background-warm p-6 shadow-soft-card">
             <p className="text-sm leading-6 text-text-primary">
-              These Terms constitute the entire agreement between the parties regarding the services offered
-              by Road America Auto Transport.
+              These Terms, together with the booking details you accepted when booking and any later
+              changes that you and Road America Auto Transport both approve, constitute the entire
+              agreement between the parties regarding the services offered by Road America Auto
+              Transport.
             </p>
 
             <div className="mt-4 grid gap-4 md:grid-cols-2">
