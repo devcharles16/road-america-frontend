@@ -27,7 +27,7 @@ Internal engineering reference. Background: on 2026-12-16 the public Supabase ke
 - **No hand-built filters:** never build PostgREST `.or()` or filter strings from user input.
 - **Webhooks** (HubSpot through Zapier, Stripe) must verify their shared secret or signature.
 - **Client identity for rate limits** (`server/utils/clientIp.js`) uses trusted information only:
-  - direct API calls: `req.ip`, derived with `TRUST_PROXY_HOPS` (default 1), which must match the real number of proxies in front of the backend. `GET /api/request-diagnostics` shows how requests arrive, using salted fingerprints only, never addresses;
+  - direct API calls: `req.ip`, derived with `TRUST_PROXY_HOPS` (default 1), which must match the real number of proxies in front of the backend. Measure it with the admin-only page `/admin/request-diagnostics` (backend endpoints `/api/admin/request-diagnostics` and `/book/api/admin/request-diagnostics`, administrators only, salted fingerprints only, and switched off unless `REQUEST_DIAGNOSTICS_ENABLED=true`). Turn it off again after measuring;
   - booking requests through Netlify: Netlify's visitor-address header is trusted only with a valid Netlify proxy signature (`X-NF-Sign`, secret `NETLIFY_PROXY_SIGNING_SECRET` on both Netlify and Render; the rule is in `netlify.toml`).
 - **Rate limits** (`server/middleware/rateLimit.js`, in-memory, per instance):
   - tracking: 30 per 10 minutes per client;
@@ -45,7 +45,7 @@ Internal engineering reference. Background: on 2026-12-16 the public Supabase ke
 New objects created by `postgres` in `public` get **no** automatic access for `anon` or `authenticated`; this is set by the default privileges in the lockdown migration. For every new table:
 1. Enable RLS.
 2. Decide: server-only (the default), or deliberately public or per-user. Public or per-user access needs written approval, an explicit `GRANT`, an RLS policy limited to exactly the rows needed, and an entry in the browser allow-list test.
-3. Add it to `SERVER_ONLY_TABLES` in `scripts/security/check-public-exposure.mjs` if it holds customer or operational data.
+3. Add it to `LOCKED` (privileges revoked) or `ROW_PROTECTED` in `scripts/security/check-public-exposure.mjs` if it holds customer or operational data.
 4. Commit the SQL to the repo. Don't change access rules only in the dashboard.
 
 For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unless the browser genuinely needs to call it.
@@ -55,7 +55,11 @@ For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unle
   - `npm run test:security`: browser data-access guard and the monitor's logic (the database PR adds the migration tested in real Postgres with each role);
   - backend scenario tests, including `test-scenarios/securityAccess.test.js` (role, ownership and exact-match checks);
   - all existing frontend and backend suites.
-- **Hourly monitor** (`.github/workflows/security-exposure-monitor.yml`): a read-only, count-only check that no server-only table is visible to the public key. It needs repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values). Any failure (exposure found, check couldn't run, or the variables missing) opens or updates a "Security exposure monitor failing" issue, which emails repository watchers. A passing run closes it.
+- **Hourly monitor** (`.github/workflows/scheduled-checks.yml`): a read-only, count-only check with the public anon key (never a service-role key).
+  - **Locked tables** must answer "permission denied", so a granted privilege is caught even when the table is empty.
+  - **Row-protected tables** must show 0 rows. They move to locked once the database hardening migration has run.
+  - **Confidential:** this repository and its Actions logs are public, so the check prints only a generic PASS/FAIL line. Details go **privately by email** to the owners (secrets `SECURITY_ALERT_RESEND_API_KEY`, `SECURITY_ALERT_TO`, `SECURITY_ALERT_FROM`). A weekly "running normally" email confirms it's alive.
+  - **No public alerts:** never post security findings in public issues, pull requests or logs.
 
 ## Recommended monitoring (outside this repo)
 - **Logs:** Supabase log drains or alerts for `/rest/v1/*` requests with the `anon` role to any server-only table, and for spikes in 401 or 403 responses.

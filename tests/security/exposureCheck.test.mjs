@@ -1,22 +1,85 @@
-// The scheduled exposure monitor's decision logic.
+// The scheduled exposure monitor: detection rules (including empty tables) and
+// confidentiality of its public output.
 // Run: npm run test:security
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExposed, TABLES } from '../../scripts/security/check-public-exposure.mjs';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { classify, isExposed, TABLES, LOCKED } from '../../scripts/security/check-public-exposure.mjs';
 
-test('denied or empty is safe; any visible rows is an exposure; unknown is a failure', () => {
-  assert.equal(isExposed(401, null), false);
-  assert.equal(isExposed(403, null), false);
-  assert.equal(isExposed(404, null), false);
-  assert.equal(isExposed(200, '*/0'), false);
-  assert.equal(isExposed(200, '0-292/293'), true); // the 2026-12-16 incident response
-  assert.equal(isExposed(206, '0-0/1'), true);
-  assert.equal(isExposed(200, '*/*'), null);
-  assert.equal(isExposed(500, null), null);
+const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../scripts/security/check-public-exposure.mjs');
+
+test('locked tables: only "permission denied" is ok; a grant is caught even with zero rows', () => {
+  assert.equal(classify('locked', 401), 'ok');
+  assert.equal(classify('locked', 403), 'ok');
+  assert.equal(classify('locked', 200, '*/0'), 'exposed', 'empty table but privilege granted');
+  assert.equal(classify('locked', 200, '0-292/293'), 'exposed');
+  assert.equal(classify('locked', 404), 'unverified');
+  assert.equal(classify('locked', 500), 'unverified');
 });
 
-test('monitor covers every server-only table, including quotes and shipments', () => {
-  for (const t of ['quotes', 'shipments', 'payment_authorizations', 'booking_details', 'business_inquiries']) {
-    assert.ok(TABLES.includes(t), t);
+test('row-protected tables: denied or zero visible rows ok; visible rows exposed; unknown is a failure', () => {
+  assert.equal(classify('row-protected', 401), 'ok');
+  assert.equal(classify('row-protected', 200, '*/0'), 'ok');
+  assert.equal(classify('row-protected', 206, '0-0/1'), 'exposed');
+  assert.equal(classify('row-protected', 200, '*/*'), 'unverified');
+  assert.equal(isExposed(200, '0-292/293'), true);
+});
+
+test('monitor covers quotes and shipments as locked, and the other operational tables', () => {
+  assert.deepEqual(LOCKED, ['quotes', 'shipments']);
+  for (const t of ['payment_authorizations', 'booking_details', 'business_inquiries', 'profiles']) assert.ok(TABLES.includes(t), t);
+});
+
+function runScript(env) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [script], { env: { ...process.env, ...env } });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (out += d));
+    child.on('close', (code) => resolve({ code, out }));
+  });
+}
+
+async function runAgainst(handler) {
+  const server = http.createServer(handler);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const report = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mon-')), 'report.txt');
+  try {
+    const r = await runScript({ SUPABASE_URL: `http://127.0.0.1:${server.address().port}`, SUPABASE_ANON_KEY: 'public-anon', REPORT_FILE: report });
+    return { ...r, report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '' };
+  } finally {
+    server.close();
   }
+}
+const tableOf = (req) => req.url.split('/rest/v1/')[1].split('?')[0];
+
+test('end to end: an empty table that becomes readable fails the check; public output names nothing', async () => {
+  const r = await runAgainst((req, res) => {
+    const table = tableOf(req);
+    if (table === 'shipments') { res.writeHead(200, { 'content-range': '*/0' }); return res.end(); } // granted, empty
+    if (LOCKED.includes(table)) { res.writeHead(401); return res.end(); }
+    res.writeHead(200, { 'content-range': '*/0' }); res.end();
+  });
+  assert.equal(r.code, 1);
+  assert.equal(r.out.trim(), 'Scheduled check: FAIL (details sent privately)');
+  for (const t of TABLES) assert.ok(!r.out.includes(t), `public output must not mention ${t}`);
+  assert.match(r.report, /^FAIL: 1 problem/);
+  assert.match(r.report, /shipments \[locked\]: EXPOSED/);
+});
+
+test('end to end: healthy state passes; missing configuration fails without details', async () => {
+  const ok = await runAgainst((req, res) => {
+    if (LOCKED.includes(tableOf(req))) { res.writeHead(401); return res.end(); }
+    res.writeHead(200, { 'content-range': '*/0' }); res.end();
+  });
+  assert.equal(ok.code, 0);
+  assert.equal(ok.out.trim(), 'Scheduled check: PASS');
+  const missing = await runScript({ SUPABASE_URL: '', SUPABASE_ANON_KEY: '' });
+  assert.equal(missing.code, 2);
+  assert.equal(missing.out.trim(), 'Scheduled check: CONFIG MISSING');
 });

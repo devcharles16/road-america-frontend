@@ -497,3 +497,14 @@ test('link account: staff only, valid ids, links only unlinked shipments', async
   assert.equal((await call('POST', '/api/admin/shipments/2/link-account', H.admin, { userId: u })).status, 409);
   assert.equal(db.shipments[1].user_id, 'user-bo', 'already-linked shipment unchanged');
 });
+
+test('request diagnostics: off by default (404 before any login check); on only when enabled', () => {
+  const run = () => { let status = null, nexted = false; clientIp.diagnosticsEnabled({}, { status(s) { status = s; return { end() {} }; } }, () => { nexted = true; }); return { status, nexted }; };
+  delete process.env.REQUEST_DIAGNOSTICS_ENABLED;
+  assert.deepEqual(run(), { status: 404, nexted: false });
+  process.env.REQUEST_DIAGNOSTICS_ENABLED = 'false';
+  assert.deepEqual(run(), { status: 404, nexted: false });
+  process.env.REQUEST_DIAGNOSTICS_ENABLED = 'true';
+  assert.deepEqual(run(), { status: null, nexted: true });
+  delete process.env.REQUEST_DIAGNOSTICS_ENABLED;
+});

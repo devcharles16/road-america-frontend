@@ -15,7 +15,7 @@ import stripeWebhookRouter from "./routes/stripeWebhookRouter.js";
 import blogRouter from "./routes/blogRouter.js";
 import quoteNotificationsRouter from "./routes/quoteNotificationsRouter.js";
 import bannerRouter from "./routes/bannerRouter.js";
-import { trustProxyHops, requestDiagnostics } from "./utils/clientIp.js";
+import { trustProxyHops, requestDiagnostics, diagnosticsEnabled } from "./utils/clientIp.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
@@ -63,12 +63,11 @@ app.use((req, _res, next) => {
   next();
 });
 
-// Address-free request diagnostics (to configure TRUST_PROXY_HOPS and verify
-// the Netlify proxy signature). Shows only salted fingerprints, never IPs.
-// Disable with REQUEST_DIAGNOSTICS_DISABLED=true.
+// Request diagnostics (used once to measure TRUST_PROXY_HOPS and verify the
+// Netlify proxy signature). Administrators only, and OFF unless
+// REQUEST_DIAGNOSTICS_ENABLED=true. Shows only salted fingerprints, never IPs.
 const diagnosticsLimiter = createRateLimiter({ name: "diagnostics", windowMs: 10 * 60 * 1000, max: 60 });
-app.get("/api/request-diagnostics", diagnosticsLimiter, (req, res) => {
-  if (String(process.env.REQUEST_DIAGNOSTICS_DISABLED || "").toLowerCase() === "true") return res.status(404).end();
+app.get("/api/admin/request-diagnostics", diagnosticsEnabled, diagnosticsLimiter, requireAuth, requireRole("admin"), (req, res) => {
   res.set("Cache-Control", "no-store");
   return res.json(requestDiagnostics(req));
 });

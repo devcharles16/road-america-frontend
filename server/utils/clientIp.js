@@ -64,6 +64,13 @@ export function fingerprint(value) {
   return crypto.createHmac("sha256", SALT).update(String(value)).digest("hex").slice(0, 12);
 }
 
+// Diagnostics are off unless explicitly enabled (REQUEST_DIAGNOSTICS_ENABLED=true).
+// When off, the endpoints answer 404 before any authentication work.
+export function diagnosticsEnabled(req, res, next) {
+  if (String(process.env.REQUEST_DIAGNOSTICS_ENABLED || "").toLowerCase() !== "true") return res.status(404).end();
+  return next();
+}
+
 /** Address-free description of how this request reached the backend. */
 export function requestDiagnostics(req, env = process.env) {
   const xff = String(req.headers?.["x-forwarded-for"] ?? "")
