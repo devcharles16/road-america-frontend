@@ -1,0 +1,55 @@
+# Runs on every pull request and every push to main.
+# Fails if security protections regress (direct browser table access, the
+# database lockdown, role/ownership checks) or any existing test breaks.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc -b
+      - name: Security tests (browser data access, database lockdown, exposure monitor logic)
+        run: npm run test:security
+      - name: Auth tests
+        run: npm run test:auth
+      - name: Blog tests
+        run: npm run test:blog
+      - name: Vehicle lookup tests
+        run: npm run test:vehicles
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # Placeholders only: tests replace the database and external services
+      # with in-memory fakes and never contact production.
+      SUPABASE_URL: https://placeholder.invalid
+      SUPABASE_SERVICE_ROLE_KEY: placeholder
+      NOTIFICATION_PREFERENCES_SECRET: placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Backend scenario tests (includes security access tests)
+        run: node --experimental-test-module-mocks --test test-scenarios/*.test.js
+      - name: Backend unit tests
+        run: node --test utils/__tests__/*.test.js

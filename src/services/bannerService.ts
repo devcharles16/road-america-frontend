@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
+import { fetchWithAuth } from "./apiClient";
 
 export type BannerSettings = {
     id: number;
@@ -21,18 +22,19 @@ export const bannerService = {
         return data;
     },
 
+    // Staff-only backend endpoint (the database no longer lets signed-in
+    // browsers write the banner directly).
     async updateSettings(settings: Partial<BannerSettings>) {
-        // We assume there's always one row, let's say ID 1.
-        // Upsert acts as "create if not exists, update otherwise"
-        const { data, error } = await supabase
-            .from("banners")
-            .upsert({ id: 1, ...settings })
-            .select()
-            .single();
-
-        if (error) {
-            throw error;
+        const { message, is_active, type } = settings;
+        const res = await fetchWithAuth("/api/admin/banner", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message, is_active, type }),
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) {
+            throw new Error(body?.error || `Failed to update the banner (error ${res.status})`);
         }
-        return data;
+        return body as BannerSettings;
     },
 };

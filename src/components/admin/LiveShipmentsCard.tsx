@@ -1,6 +1,6 @@
 // src/components/admin/LiveShipmentsCard.tsx
 import { useEffect, useState } from "react";
-import { supabase } from "../../lib/supabaseClient";
+import { fetchWithAuth, handleResponse } from "../../services/apiClient";
 import {
   FileText,
   UserCheck,
@@ -87,45 +87,16 @@ export default function LiveShipmentsCard() {
         setLoading(true);
         setError(null);
 
-        const { data, error } = await supabase
-        .from("shipments")
-        .select(
-          `
-            id,
-            referenceId:reference_id,
-            pickup_city,
-            pickup_state,
-            delivery_city,
-            delivery_state,
-            vehicle_year,
-            vehicle_make,
-            vehicle_model,
-            status,
-            updated_at,
-            created_at
-          `
-        )
-        .in("status", [
-          "Request Submitted",
-          "Submitted",
-          "Quoted",
-          "Pending Booking",
-          "Preparing for Carrier Assignment",
-          "Carrier Assigned",
-          "Driver Assigned",
-          "In Transit",
-        ])
-        .order("updated_at", { ascending: false, nullsFirst: false })
-        .limit(5);
-      
-
-        if (error) throw error;
+        // Staff-only backend endpoint; the browser has no direct access to the
+        // shipments table.
+        const res = await fetchWithAuth("/api/admin/live-shipments");
+        const data = await handleResponse<unknown>(res);
         if (!isMounted) return;
 
-        setShipments(data || []);
-      } catch (err: any) {
+        setShipments(Array.isArray(data) ? data : []);
+      } catch (err) {
         if (!isMounted) return;
-        setError(err.message || "Failed to load live shipments");
+        setError(err instanceof Error && err.message ? err.message : "Failed to load live shipments");
       } finally {
         if (isMounted) setLoading(false);
       }

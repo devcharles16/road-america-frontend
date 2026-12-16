@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test:vehicles": "node --test \"tests/*.test.ts\"",
     "test:auth": "node --test \"tests/auth/*.test.mjs\"",
-    "test:blog": "node --test \"tests/blog/*.test.ts\" \"tests/blog/*.test.mjs\""
+    "test:blog": "node --test \"tests/blog/*.test.ts\" \"tests/blog/*.test.mjs\"",
+    "test:security": "node --test \"tests/security/*.test.mjs\"",
+    "security:exposure-check": "node scripts/security/check-public-exposure.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.86.0",

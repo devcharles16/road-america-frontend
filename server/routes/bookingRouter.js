@@ -11,9 +11,19 @@ import { buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
 import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
+import { bookingEmailLookupLimiter, bookingTokenLimiter } from '../middleware/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const router = express.Router();
+
+// Rate limits for the booking API (the booking pages themselves are not
+// limited). Reference + email lookups are stricter than booking-link calls.
+const EMAIL_LOOKUP_PATHS = new Set(['/api/lookup', '/api/confirm']);
+router.use('/api', (req, res, next) => {
+  // req.path is relative to this mount, e.g. "/lookup".
+  const limiter = EMAIL_LOOKUP_PATHS.has('/api' + req.path) ? bookingEmailLookupLimiter : bookingTokenLimiter;
+  return limiter(req, res, next);
+});
 
 const normalizeEmail = s => String(s || '').trim().toLowerCase();
 const validRef = s => /^RA-\d{5,12}$/i.test(String(s || ''));
