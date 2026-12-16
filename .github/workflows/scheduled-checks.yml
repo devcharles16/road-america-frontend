@@ -33,7 +33,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      REPORT_FILE: ${{ runner.temp }}/report.txt
+      # The report path uses the runner's RUNNER_TEMP folder, set inside each
+      # step (the runner context is not available in job-level env).
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       SECURITY_ALERT_RESEND_API_KEY: ${{ secrets.SECURITY_ALERT_RESEND_API_KEY }}
       SECURITY_ALERT_TO: ${{ secrets.SECURITY_ALERT_TO }}
@@ -49,16 +50,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
-        run: node scripts/security/check-public-exposure.mjs
+        run: REPORT_FILE="$RUNNER_TEMP/report.txt" node scripts/security/check-public-exposure.mjs
       - name: Notify owners privately (problem found or check could not run)
         if: steps.check.outcome == 'failure'
-        run: node scripts/security/send-private-alert.mjs alert "$REPORT_FILE" "$RUN_URL"
+        run: node scripts/security/send-private-alert.mjs alert "$RUNNER_TEMP/report.txt" "$RUN_URL"
       - name: Weekly confirmation
         if: steps.check.outcome == 'success' && github.event_name == 'schedule'
         run: |
           if [ "$(date -u +%u%H)" = "113" ]; then
-            node scripts/security/send-private-alert.mjs heartbeat "$REPORT_FILE" "$RUN_URL"
+            node scripts/security/send-private-alert.mjs heartbeat "$RUNNER_TEMP/report.txt" "$RUN_URL"
           fi
       - name: Test notification
         if: github.event_name == 'workflow_dispatch' && inputs.send_test
-        run: node scripts/security/send-private-alert.mjs test "$REPORT_FILE" "$RUN_URL"
+        run: node scripts/security/send-private-alert.mjs test "$RUNNER_TEMP/report.txt" "$RUN_URL"
