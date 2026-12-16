@@ -10,7 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const MIGRATION = fs.readFileSync(new URL('../../security_lockdown_2026_12_16.sql', import.meta.url), 'utf8');
 // The verification query shipped at the end of the script.
-const VERIFY = MIGRATION.slice(MIGRATION.indexOf('with checks(check_name, ok) as ('), MIGRATION.indexOf('select check_name, ok from checks order by ok, check_name;') + 'select check_name, ok from checks order by ok, check_name;'.length);
+const VERIFY = MIGRATION.slice(MIGRATION.lastIndexOf('with checks(check_name, ok) as ('), MIGRATION.indexOf('select check_name, ok from checks order by ok, check_name;') + 'select check_name, ok from checks order by ok, check_name;'.length);
 const ADMIN_ID = '00000000-0000-0000-0000-00000000000a';
 const CUSTOMER_ID = '00000000-0000-0000-0000-00000000000c';
 let db;
@@ -235,7 +235,7 @@ test('preserved: registration, sign-in profile read, staff and integration acces
 
 test('verification query: every check passes after the migration', async () => {
   const rows = (await db.query(VERIFY)).rows;
-  assert.ok(rows.length >= 12);
+  assert.equal(rows.length, 31);
   assert.deepEqual(rows.filter((r) => !r.ok).map((r) => r.check_name), []);
 });
 
