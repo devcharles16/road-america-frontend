@@ -11,13 +11,16 @@
 //
 // POST /api/notifications/retry/:referenceId   (admin or employee)
 //   Re-sends any notification for that quote that failed or never went out.
-//   Never re-sends one that was delivered.
+//   Never re-sends one recorded as delivered. ?includeStuck=true also re-sends
+//   ones whose outcome could not be recorded ("sending"); check the email
+//   provider's log first. Every send uses a stable idempotency key, so the
+//   provider refuses a true duplicate within 24 hours either way.
 import express from "express";
 import supabase from "../supabaseClient.js";
 import { requireAuth, requireOneOf } from "../middleware/auth.js";
 import { quoteNotificationLimiter } from "../middleware/rateLimit.js";
 import { sendNewQuoteAlert, sendQuoteConfirmationEmail } from "../notifications/adminAlerts.js";
-import { claimNotification, recordResult } from "../notifications/quoteNotificationLedger.js";
+import { claimNotification, recordResult, idempotencyKeyFor } from "../notifications/quoteNotificationLedger.js";
 
 const router = express.Router();
 
@@ -51,11 +54,11 @@ export function notificationContentFromQuote(q) {
 }
 
 const SENDERS = {
-  admin: (content) => sendNewQuoteAlert(content.admin),
-  customer: (content) => sendQuoteConfirmationEmail(content.customer),
+  admin: (content, ref) => sendNewQuoteAlert(content.admin, { idempotencyKey: idempotencyKeyFor(ref, "admin") }),
+  customer: (content, ref) => sendQuoteConfirmationEmail(content.customer, { idempotencyKey: idempotencyKeyFor(ref, "customer") }),
 };
 
-async function deliver(quote) {
+async function deliver(quote, { allowStuck = false } = {}) {
   const content = notificationContentFromQuote(quote);
   const results = {};
   for (const kind of ["admin", "customer"]) {
@@ -63,23 +66,24 @@ async function deliver(quote) {
       results[kind] = "no-email";
       continue;
     }
-    const claim = await claimNotification(quote.reference_id, kind);
+    const claim = await claimNotification(quote.reference_id, kind, { allowStuck });
     if (!claim.claimed) {
-      results[kind] = claim.status === "sent" ? "already-sent" : "in-progress-or-exhausted";
+      results[kind] =
+        claim.status === "sent" ? "already-sent" : claim.status === "sending" ? "outcome-unknown-needs-staff" : "not-sent-retries-exhausted";
       continue;
     }
     let ok = false;
     let error = null;
     try {
-      const r = await SENDERS[kind](content);
+      const r = await SENDERS[kind](content, quote.reference_id);
       ok = r?.success !== false;
       if (!ok) error = r?.error?.message || r?.error || r?.err || "send failed";
     } catch (err) {
       error = err?.message || String(err);
     }
-    await recordResult(quote.reference_id, kind, ok, error);
+    const recorded = await recordResult(quote.reference_id, kind, ok, error);
     if (!ok) console.error(`[quote-notifications] ${kind} email failed for ${quote.reference_id}:`, error);
-    results[kind] = ok ? "sent" : "failed";
+    results[kind] = ok ? (recorded ? "sent" : "sent-not-recorded") : "failed";
   }
   return results;
 }
@@ -121,7 +125,8 @@ router.post("/retry/:referenceId", requireAuth, requireOneOf(["admin", "employee
     if (!REF_RE.test(ref)) return res.status(400).json({ error: "Invalid reference." });
     const quote = await loadQuote(ref);
     if (!quote) return res.status(404).json({ error: "Quote not found." });
-    const results = await deliver(quote);
+    const allowStuck = String(req.query?.includeStuck ?? "").toLowerCase() === "true";
+    const results = await deliver(quote, { allowStuck });
     return res.json({ ok: true, results });
   } catch (err) {
     console.error("quote notification retry error:", err);

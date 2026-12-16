@@ -22,6 +22,7 @@ import ClientRegisterPage from "./pages/ClientRegisterPage";
 import MyShipmentsPage from "./pages/MyShipmentsPage";
 
 import AdminLayout from "./layouts/AdminLayout";
+import AdminRequestDiagnosticsPage from "./pages/AdminRequestDiagnosticsPage";
 import MainLayout from "./layouts/MainLayout";
 import LandingLayout from "./layouts/LandingLayout";
 
@@ -120,6 +121,7 @@ function App() {
             {/* Admin-only */}
             <Route element={<RequireRoles allowed={["admin"]} redirectTo="/login" />}>
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="request-diagnostics" element={<AdminRequestDiagnosticsPage />} />
             </Route>
           </Route>
         </Route>

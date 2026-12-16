@@ -12,6 +12,8 @@ import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
 import { bookingEmailLookupLimiter, bookingTokenLimiter } from '../middleware/rateLimit.js';
+import { requestDiagnostics, diagnosticsEnabled } from '../utils/clientIp.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const router = express.Router();
@@ -23,6 +25,14 @@ router.use('/api', (req, res, next) => {
   // req.path is relative to this mount, e.g. "/lookup".
   const limiter = EMAIL_LOOKUP_PATHS.has('/api' + req.path) ? bookingEmailLookupLimiter : bookingTokenLimiter;
   return limiter(req, res, next);
+});
+
+// Request diagnostics for requests that arrive through Netlify's proxy
+// (shows whether the Netlify signature is present and valid).
+// Administrators only, and OFF unless REQUEST_DIAGNOSTICS_ENABLED=true.
+router.get('/api/admin/request-diagnostics', diagnosticsEnabled, requireAuth, requireRole('admin'), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(requestDiagnostics(req));
 });
 
 const normalizeEmail = s => String(s || '').trim().toLowerCase();

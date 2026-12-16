@@ -19,13 +19,16 @@ Internal engineering reference. Background: on 2026-12-16 the public Supabase ke
   - shipments linked to the account's user id;
   - plus shipments **not linked to any account** whose customer email exactly matches the account email, but **only if that email is verified**.
 
-  Accounts created while "Confirm email" was off were auto-confirmed at signup and don't count as verified, unless they were created after `EMAIL_VERIFICATION_ENFORCED_SINCE` (see `hasVerifiedEmail`). Email matching never moves or returns a shipment linked to another account, and nothing links a shipment to an account automatically by email.
+  "Verified" comes from the auth server's own records (see `hasVerifiedEmail`): a confirmation email was actually sent and then confirmed, or an external sign-in provider vouches for the same address. Accounts auto-confirmed while "Confirm email" was off had no confirmation email sent, so they don't count. There are no time estimates or date cutoffs. Email matching never moves or returns a shipment linked to another account, and nothing links a shipment to an account automatically by email. Staff can link an unlinked shipment to an account after confirming the customer's identity (`POST /api/admin/shipments/:id/link-account`).
 - **Public endpoints** (quote submission, tracking, booking by link) must:
   - require the secret the customer was given (a booking token, or reference plus exact email);
   - return only what the page shows.
 - **Email matching:** never match emails with a raw `ilike`. Escape `%`, `_` and `\` first, using `escapeIlikeWildcards`.
 - **No hand-built filters:** never build PostgREST `.or()` or filter strings from user input.
 - **Webhooks** (HubSpot through Zapier, Stripe) must verify their shared secret or signature.
+- **Client identity for rate limits** (`server/utils/clientIp.js`) uses trusted information only:
+  - direct API calls: `req.ip`, derived with `TRUST_PROXY_HOPS` (default 1), which must match the real number of proxies in front of the backend. Measure it with the admin-only page `/admin/request-diagnostics` (backend endpoints `/api/admin/request-diagnostics` and `/book/api/admin/request-diagnostics`, administrators only, salted fingerprints only, and switched off unless `REQUEST_DIAGNOSTICS_ENABLED=true`). Turn it off again after measuring;
+  - booking requests through Netlify: Netlify's visitor-address header is trusted only with a valid Netlify proxy signature (`X-NF-Sign`, secret `NETLIFY_PROXY_SIGNING_SECRET` on both Netlify and Render; the rule is in `netlify.toml`).
 - **Rate limits** (`server/middleware/rateLimit.js`, in-memory, per instance):
   - tracking: 30 per 10 minutes per client;
   - booking lookups by reference and email: 20;
@@ -33,13 +36,16 @@ Internal engineering reference. Background: on 2026-12-16 the public Supabase ke
   - quote notifications: 10.
 
   `RATE_LIMIT_DISABLED=true` turns them all off without a redeploy.
-- **Quote notifications** are built only from the saved quote and sent only to its stored email. Each one (staff alert, customer confirmation) is recorded in `quote_notifications`, so it's sent at most once and only failures are retried. Staff can retry with `POST /api/notifications/retry/:referenceId`. Until the table exists, an in-memory record is used.
+- **Quote notifications** are built only from the saved quote and sent only to its stored email. Each one (staff alert, customer confirmation) is recorded in `quote_notifications`, so it's sent at most once and only failures are retried.
+  - Until the table exists, an in-memory record is used. The table is re-checked every minute, so no restart is needed after the migration.
+  - If a delivery can't be recorded, it stays "sending" and is never re-sent automatically. Staff can re-send with `POST /api/notifications/retry/:referenceId?includeStuck=true` after checking the email provider's log.
+  - Every send carries a stable idempotency key, so Resend refuses a true duplicate within 24 hours.
 
 ## New tables and functions (required checklist)
 New objects created by `postgres` in `public` get **no** automatic access for `anon` or `authenticated`; this is set by the default privileges in the lockdown migration. For every new table:
 1. Enable RLS.
 2. Decide: server-only (the default), or deliberately public or per-user. Public or per-user access needs written approval, an explicit `GRANT`, an RLS policy limited to exactly the rows needed, and an entry in the browser allow-list test.
-3. Add it to `SERVER_ONLY_TABLES` in `scripts/security/check-public-exposure.mjs` if it holds customer or operational data.
+3. Add it to `LOCKED` (privileges revoked) or `ROW_PROTECTED` in `scripts/security/check-public-exposure.mjs` if it holds customer or operational data.
 4. Commit the SQL to the repo. Don't change access rules only in the dashboard.
 
 For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unless the browser genuinely needs to call it.
@@ -49,7 +55,11 @@ For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unle
   - `npm run test:security`: browser data-access guard and the monitor's logic (the database PR adds the migration tested in real Postgres with each role);
   - backend scenario tests, including `test-scenarios/securityAccess.test.js` (role, ownership and exact-match checks);
   - all existing frontend and backend suites.
-- **Hourly monitor** (`.github/workflows/security-exposure-monitor.yml`): a read-only, count-only check that no server-only table is visible to the public key. It needs repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values). A failure notifies repository admins.
+- **Hourly monitor** (`.github/workflows/scheduled-checks.yml`): a read-only, count-only check with the public anon key (never a service-role key).
+  - **Locked tables** must answer "permission denied", so a granted privilege is caught even when the table is empty.
+  - Since the Stage B migration (2026-12-16), all 10 operational tables are locked.
+  - **Confidential:** this repository and its Actions logs are public, so the check prints only a generic PASS/FAIL line. Details go **privately by email** to the owners (secrets `SECURITY_ALERT_RESEND_API_KEY`, `SECURITY_ALERT_TO`, `SECURITY_ALERT_FROM`). A weekly "running normally" email confirms it's alive.
+  - **No public alerts:** never post security findings in public issues, pull requests or logs.
 
 ## Recommended monitoring (outside this repo)
 - **Logs:** Supabase log drains or alerts for `/rest/v1/*` requests with the `anon` role to any server-only table, and for spikes in 401 or 403 responses.

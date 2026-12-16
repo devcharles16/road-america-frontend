@@ -1,0 +1,64 @@
+# Hourly read-only check that the public Supabase key cannot reach any
+# server-only table (HEAD requests with a row count only; no customer data).
+# Uses only the PUBLIC anon key. Never add a service-role key here.
+#
+# Confidentiality: this repository and its Actions logs are public. The check
+# prints only a generic PASS/FAIL line; details go privately by email to the
+# owners. A failed check does not turn the run red; the run fails only if the
+# private notification could not be delivered (or is not configured).
+#
+# Setup:
+#   Repository variables: SUPABASE_URL, SUPABASE_ANON_KEY (public values).
+#   Repository secrets:   SECURITY_ALERT_RESEND_API_KEY (dedicated send-only key),
+#                         SECURITY_ALERT_TO (owner emails, comma-separated),
+#                         SECURITY_ALERT_FROM (verified sender address).
+# A weekly "running normally" email (Mondays, 13:17 UTC run) confirms the
+# monitor is alive. Run manually with "send_test" to verify delivery.
+name: Scheduled checks
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: "Send a private test notification"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      REPORT_FILE: ${{ runner.temp }}/report.txt
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SECURITY_ALERT_RESEND_API_KEY: ${{ secrets.SECURITY_ALERT_RESEND_API_KEY }}
+      SECURITY_ALERT_TO: ${{ secrets.SECURITY_ALERT_TO }}
+      SECURITY_ALERT_FROM: ${{ secrets.SECURITY_ALERT_FROM }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check
+        id: check
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: node scripts/security/check-public-exposure.mjs
+      - name: Notify owners privately (problem found or check could not run)
+        if: steps.check.outcome == 'failure'
+        run: node scripts/security/send-private-alert.mjs alert "$REPORT_FILE" "$RUN_URL"
+      - name: Weekly confirmation
+        if: steps.check.outcome == 'success' && github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%u%H)" = "113" ]; then
+            node scripts/security/send-private-alert.mjs heartbeat "$REPORT_FILE" "$RUN_URL"
+          fi
+      - name: Test notification
+        if: github.event_name == 'workflow_dispatch' && inputs.send_test
+        run: node scripts/security/send-private-alert.mjs test "$REPORT_FILE" "$RUN_URL"

@@ -1,27 +1,18 @@
 // Small in-memory rate limiter for public endpoints (tracking, booking
 // lookups, quote notifications).
 //
-// Client key: see ipKey / bookingKey below (Express `trust proxy` is set
-// for Render's proxy).
+// Client key: see server/utils/clientIp.js (trusted proxy information only).
 // Limits are per server instance; if the backend is ever scaled to several
 // instances, move this to a shared store.
 //
 // Kill switch (no redeploy needed): set RATE_LIMIT_DISABLED=true in the
 // Render environment to turn all limits off.
 
-// Direct API calls (tracking, notifications): the connection address only.
-export function ipKey(req) {
-  return `ip:${req.ip || req.socket?.remoteAddress || "unknown"}`;
-}
-// /book/* requests arrive through Netlify's proxy, so every visitor would
-// otherwise share Netlify's address; use the visitor address Netlify sends.
-// (A caller bypassing Netlify could set this header, which only gives them
-// their own separate quota on these token/lookup endpoints.)
-export function bookingKey(req) {
-  const nf = req.headers?.["x-nf-client-connection-ip"];
-  if (typeof nf === "string" && nf.trim()) return `nf:${nf.trim()}`;
-  return ipKey(req);
-}
+import { directClientKey, bookingClientKey } from "../utils/clientIp.js";
+
+// Kept for compatibility with existing imports/tests.
+export const ipKey = directClientKey;
+export const bookingKey = (req) => bookingClientKey(req);
 
 export function createRateLimiter({ name, windowMs, max, now = () => Date.now(), keyFn = ipKey, env = process.env }) {
   const hits = new Map(); // key -> timestamps within the window
