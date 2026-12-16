@@ -1,5 +1,6 @@
 import express from "express";
 import { requireAuth, requireRole, requireOneOf, requireClient } from "../middleware/auth.js";
+import { trackingLimiter } from "../middleware/rateLimit.js";
 import supabase from "../supabaseClient.js";
 import {
   sendNewBusinessInquiryAlert,
@@ -20,6 +21,24 @@ const router = express.Router();
 // one would be double-escaped incorrectly.
 export function escapeIlikeWildcards(value) {
   return String(value).replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+// Is this account's email address genuinely verified?
+// Accounts created while Supabase "Confirm email" was OFF were marked
+// confirmed automatically at signup (confirmation time = creation time), so
+// that timestamp alone is not proof. Accept the email as verified only if:
+//  - the confirmation happened clearly after signup (a real confirmation), or
+//  - the account was created on/after EMAIL_VERIFICATION_ENFORCED_SINCE (the
+//    date "Confirm email" was turned on), when set.
+export const AUTO_CONFIRM_TOLERANCE_MS = 10 * 1000;
+export function hasVerifiedEmail(user, env = process.env) {
+  const confirmed = Date.parse(user?.email_confirmed_at || "");
+  if (!Number.isFinite(confirmed)) return false;
+  const created = Date.parse(user?.created_at || "");
+  const enforcedSince = Date.parse(env.EMAIL_VERIFICATION_ENFORCED_SINCE || "");
+  if (Number.isFinite(enforcedSince) && Number.isFinite(created) && created >= enforcedSince) return true;
+  if (!Number.isFinite(created)) return false;
+  return confirmed - created > AUTO_CONFIRM_TOLERANCE_MS;
 }
 
 // What the public tracking page may see: progress and route only. No name,
@@ -354,38 +373,18 @@ router.post(
 
       if (fetchErr) throw fetchErr;
       let shipmentRow = shipment;
-      // Attach shipment to user automatically if possible
-      if (!shipmentRow.user_id && shipmentRow.customer_email) {
-        const email = shipmentRow.customer_email.trim().toLowerCase();
-
-        const { data: userMatch } = await supabase
-          .from("auth.users")
-          .select("id")
-          .ilike("email", email)
-          .maybeSingle();
-
-        if (userMatch?.id) {
-          const { data: updated } = await supabase
-            .from("shipments")
-            .update({
-              user_id: userMatch.id,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", shipmentId)
-            .select("*")
-            .single();
-
-          if (updated) {
-            shipmentRow = updated;
-          }
-        }
-      }
+      // (An automatic link-by-email step was removed here: it could attach a
+      // shipment to an account whose email was never verified. Customers see
+      // unlinked shipments for their verified email via /my-shipments, and
+      // staff can link an account explicitly below.)
 
       // If userId is provided, attach it to the shipment (best effort)
       if (userId) {
+        // Never move a shipment that is already linked to an account.
         const { data: updated, error: updErr } = await supabase
           .from("shipments")
           .update({ user_id: userId, updated_at: new Date().toISOString() })
+          .is("user_id", null)
           .eq("id", shipmentId)
           .select("*")
           .single();
@@ -413,7 +412,7 @@ router.post(
  * PUBLIC: Track shipment by reference + email
  * GET /api/track?referenceId=RA-100000&email=test@example.com
  */
-router.get("/track", async (req, res) => {
+router.get("/track", trackingLimiter, async (req, res) => {
   try {
     const { referenceId, email } = req.query;
     if (!referenceId || !email) {
@@ -499,15 +498,25 @@ router.get(
         return res.status(401).json({ message: "Missing user identity" });
       }
 
-      // Ownership: rows linked to this account, plus rows whose customer email
-      // is exactly this account's email (case-insensitive; LIKE wildcards
-      // escaped). Separate queries, so no filter string is built from user data.
+      // Ownership:
+      //  1. shipments linked to this account (user_id), and
+      //  2. shipments NOT linked to any account whose customer email is exactly
+      //     this account's email, only if the account's email is verified.
+      // A shipment linked to another account is never returned by email.
+      // Exact match: case-insensitive, LIKE wildcards escaped; no filter
+      // strings are built from user data.
+      const emailVerified = hasVerifiedEmail(req.user);
       const queries = [];
       if (userId) {
         queries.push(supabase.from("shipments").select("*").eq("user_id", userId));
       }
-      if (email) {
-        queries.push(supabase.from("shipments").select("*").ilike("customer_email", escapeIlikeWildcards(email)));
+      if (email && emailVerified) {
+        queries.push(
+          supabase.from("shipments").select("*").is("user_id", null).ilike("customer_email", escapeIlikeWildcards(email))
+        );
+      }
+      if (queries.length === 0) {
+        return res.json([]);
       }
       const results = await Promise.all(queries);
       const failed = results.find((r) => r.error);
