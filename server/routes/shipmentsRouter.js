@@ -23,22 +23,30 @@ export function escapeIlikeWildcards(value) {
   return String(value).replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
-// Is this account's email address genuinely verified?
-// Accounts created while Supabase "Confirm email" was OFF were marked
-// confirmed automatically at signup (confirmation time = creation time), so
-// that timestamp alone is not proof. Accept the email as verified only if:
-//  - the confirmation happened clearly after signup (a real confirmation), or
-//  - the account was created on/after EMAIL_VERIFICATION_ENFORCED_SINCE (the
-//    date "Confirm email" was turned on), when set.
-export const AUTO_CONFIRM_TOLERANCE_MS = 10 * 1000;
-export function hasVerifiedEmail(user, env = process.env) {
-  const confirmed = Date.parse(user?.email_confirmed_at || "");
-  if (!Number.isFinite(confirmed)) return false;
-  const created = Date.parse(user?.created_at || "");
-  const enforcedSince = Date.parse(env.EMAIL_VERIFICATION_ENFORCED_SINCE || "");
-  if (Number.isFinite(enforcedSince) && Number.isFinite(created) && created >= enforcedSince) return true;
-  if (!Number.isFinite(created)) return false;
-  return confirmed - created > AUTO_CONFIRM_TOLERANCE_MS;
+// Is this account's email address verified, according to the auth server's
+// own records (no estimates, no date cutoffs)?
+//  - Email sign-up: Supabase actually sent a confirmation email
+//    (confirmation_sent_at) and the address was confirmed afterwards
+//    (email_confirmed_at). Accounts created while "Confirm email" was off
+//    were auto-confirmed without any email being sent, so they have no
+//    confirmation_sent_at and are NOT treated as verified.
+//  - External sign-in providers (e.g. Google) that state the same address is
+//    verified (identity_data.email_verified === true).
+// Unverified accounts still see shipments linked to them; staff can link a
+// shipment to an account after confirming the customer's identity.
+export function hasVerifiedEmail(user) {
+  const email = String(user?.email ?? "").trim().toLowerCase();
+  if (!email) return false;
+  const sentAt = Date.parse(user?.confirmation_sent_at || "");
+  const confirmedAt = Date.parse(user?.email_confirmed_at || "");
+  if (Number.isFinite(sentAt) && Number.isFinite(confirmedAt) && confirmedAt >= sentAt) return true;
+  const identities = Array.isArray(user?.identities) ? user.identities : [];
+  return identities.some(
+    (i) =>
+      i && i.provider && i.provider !== "email" &&
+      i.identity_data?.email_verified === true &&
+      String(i.identity_data?.email ?? "").trim().toLowerCase() === email
+  );
 }
 
 // What the public tracking page may see: progress and route only. No name,
@@ -979,6 +987,43 @@ router.patch(
     } catch (err) {
       console.error("quote status update error:", err);
       return res.status(500).json({ error: "Failed to update quote status." });
+    }
+  }
+);
+
+// Staff link an unlinked shipment to a customer account (after confirming the
+// customer's identity), e.g. for legacy accounts whose email was never
+// verified. Never moves a shipment that is already linked.
+router.post(
+  "/admin/shipments/:id/link-account",
+  requireAuth,
+  requireOneOf(["admin", "employee"]),
+  async (req, res) => {
+    const id = String(req.params.id ?? "");
+    const userId = req.body?.userId;
+    if (!/^(\d{1,18}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id)) {
+      return res.status(400).json({ error: "Invalid shipment id." });
+    }
+    if (typeof userId !== "string" || !UUID_RE.test(userId)) {
+      return res.status(400).json({ error: "Invalid account id." });
+    }
+    try {
+      const { data: updated, error } = await supabase
+        .from("shipments")
+        .update({ user_id: userId, updated_at: new Date().toISOString() })
+        .eq("id", /^\d+$/.test(id) ? Number(id) : id)
+        .is("user_id", null)
+        .select("id, reference_id, user_id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!updated) {
+        return res.status(409).json({ error: "Shipment not found or already linked to an account." });
+      }
+      console.log(`[link-account] shipment ${updated.id} linked to ${userId} by ${req.user?.id}`);
+      return res.json({ id: updated.id, referenceId: updated.reference_id, userId: updated.user_id });
+    } catch (err) {
+      console.error("link-account error:", err);
+      return res.status(500).json({ error: "Failed to link shipment." });
     }
   }
 );

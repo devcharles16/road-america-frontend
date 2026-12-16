@@ -7,11 +7,13 @@
 import { test, mock, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import crypto from 'node:crypto';
 
 let db;
 let missingTables = new Set();
 const sent = [];
 let failSends = {}; // kind -> remaining failures
+let failUpdates = new Set(); // tables whose updates return an error
 const RECENT = () => new Date(Date.now() - 60 * 1000).toISOString();
 const OLD = () => new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
@@ -34,6 +36,7 @@ function reset() {
   missingTables = new Set();
   sent.length = 0;
   failSends = {};
+  failUpdates = new Set();
 }
 reset();
 
@@ -80,6 +83,9 @@ function from(table) {
         db[table].push(row);
         return Promise.resolve({ data: st.single ? { ...row } : [{ ...row }], error: null }).then(res, rej);
       }
+      if (st.op === 'update' && failUpdates.has(table)) {
+        return Promise.resolve({ data: null, error: { code: '08006', message: 'connection failure' } }).then(res, rej);
+      }
       let rows = db[table].filter((r) => st.f.every((f) => f(r)));
       if (st.op === 'update') rows.forEach((r) => Object.assign(r, st.p));
       if (st.op === 'upsert') {
@@ -107,15 +113,20 @@ async function rpc(name, args) {
   return { data: sh.id, error: null };
 }
 
-// Account email-confirmation shapes (header x-test-confirmed):
-//  real:   confirmed 1 hour after signup (a genuine confirmation)
-//  auto:   confirmed at signup (created while "Confirm email" was off)
+// Account email-confirmation shapes (header x-test-confirmed), as the auth
+// server records them:
+//  real:   a confirmation email was sent and confirmed afterwards
+//  auto:   auto-confirmed at signup ("Confirm email" was off): no email sent
 //  none:   not confirmed
 function userFromHeaders(h) {
   const created = '2026-06-01T10:00:00.000Z';
   const kind = h['x-test-confirmed'] || 'real';
-  const confirmed = kind === 'real' ? '2026-06-01T11:00:00.000Z' : kind === 'auto' ? '2026-06-01T10:00:00.500Z' : null;
-  return { id: h['x-test-user'] || null, email: h['x-test-email'] || null, created_at: created, email_confirmed_at: confirmed };
+  const shapes = {
+    real: { confirmation_sent_at: '2026-06-01T10:00:00.400Z', email_confirmed_at: '2026-06-01T10:00:09.000Z' },
+    auto: { confirmation_sent_at: null, email_confirmed_at: '2026-06-01T10:00:00.500Z' },
+    none: { confirmation_sent_at: '2026-06-01T10:00:00.400Z', email_confirmed_at: null },
+  };
+  return { id: h['x-test-user'] || null, email: h['x-test-email'] || null, created_at: created, ...shapes[kind], identities: [] };
 }
 mock.module('../supabaseClient.js', { exports: { default: { from, rpc } } });
 mock.module('../middleware/auth.js', {
@@ -132,15 +143,15 @@ mock.module('../middleware/auth.js', {
     requireClient: (req, res, next) => (req.userRole === 'admin' || req.userRole === 'employee' ? res.status(403).json({ error: 'Forbidden' }) : next()),
   },
 });
-async function fakeSend(kind, x) {
+async function fakeSend(kind, x, opts) {
   if (failSends[kind] > 0) { failSends[kind]--; return { success: false, error: { message: `${kind} provider down` } }; }
-  sent.push({ kind, ...x });
+  sent.push({ kind, ...x, idempotencyKey: opts?.idempotencyKey });
   return { success: true };
 }
 mock.module('../notifications/adminAlerts.js', {
   exports: {
-    sendNewQuoteAlert: (x) => fakeSend('admin', x),
-    sendQuoteConfirmationEmail: (x) => fakeSend('customer', x),
+    sendNewQuoteAlert: (x, o) => fakeSend('admin', x, o),
+    sendQuoteConfirmationEmail: (x, o) => fakeSend('customer', x, o),
     sendNewBusinessInquiryAlert: async () => null,
     sendBusinessInquiryConfirmationEmail: async () => null,
   },
@@ -152,6 +163,7 @@ const { default: bannerRouter } = await import('../routes/bannerRouter.js');
 const { default: notifyRouter } = await import('../routes/quoteNotificationsRouter.js');
 const ledger = await import('../notifications/quoteNotificationLedger.js');
 const limits = await import('../middleware/rateLimit.js');
+const clientIp = await import('../utils/clientIp.js');
 
 beforeEach(() => {
   reset();
@@ -246,15 +258,20 @@ test('tracking: rate limited per client (429 with Retry-After); kill switch turn
 });
 
 // ---------- customer accounts / ownership ----------
-test('verified-email rule: genuine confirmation yes; auto-confirmed legacy or unconfirmed no', () => {
-  const created = '2026-06-01T10:00:00.000Z';
-  assert.equal(hasVerifiedEmail({ created_at: created, email_confirmed_at: '2026-06-01T10:05:00Z' }, {}), true);
-  assert.equal(hasVerifiedEmail({ created_at: created, email_confirmed_at: '2026-06-01T10:00:01Z' }, {}), false);
-  assert.equal(hasVerifiedEmail({ created_at: created, email_confirmed_at: null }, {}), false);
-  assert.equal(hasVerifiedEmail({ created_at: created }, {}), false);
-  // Accounts created after "Confirm email" was enforced are verified by definition.
-  assert.equal(hasVerifiedEmail({ created_at: created, email_confirmed_at: '2026-06-01T10:00:01Z' }, { EMAIL_VERIFICATION_ENFORCED_SINCE: '2026-05-01T00:00:00Z' }), true);
-  assert.equal(hasVerifiedEmail({ created_at: created, email_confirmed_at: null }, { EMAIL_VERIFICATION_ENFORCED_SINCE: '2026-05-01T00:00:00Z' }), false);
+test('verified email uses the auth server\u2019s own evidence (no time estimates or cutoffs)', () => {
+  const base = { email: 'a@example.test', created_at: '2026-06-01T10:00:00Z' };
+  // Confirmation email sent, then confirmed: verified (even if fast).
+  assert.equal(hasVerifiedEmail({ ...base, confirmation_sent_at: '2026-06-01T10:00:00Z', email_confirmed_at: '2026-06-01T10:00:03Z' }), true);
+  // Auto-confirmed (no confirmation email was ever sent): not verified, even long after.
+  assert.equal(hasVerifiedEmail({ ...base, confirmation_sent_at: null, email_confirmed_at: '2026-06-01T10:00:00Z' }), false);
+  assert.equal(hasVerifiedEmail({ ...base, email_confirmed_at: '2026-09-01T00:00:00Z' }), false);
+  // Sent but not confirmed; confirmed before the email was sent (inconsistent): not verified.
+  assert.equal(hasVerifiedEmail({ ...base, confirmation_sent_at: '2026-06-01T10:00:00Z', email_confirmed_at: null }), false);
+  assert.equal(hasVerifiedEmail({ ...base, confirmation_sent_at: '2026-06-02T00:00:00Z', email_confirmed_at: '2026-06-01T10:00:00Z' }), false);
+  // External provider vouching for the same address: verified; a different address: not.
+  assert.equal(hasVerifiedEmail({ ...base, identities: [{ provider: 'google', identity_data: { email: 'A@example.test', email_verified: true } }] }), true);
+  assert.equal(hasVerifiedEmail({ ...base, identities: [{ provider: 'google', identity_data: { email: 'other@example.test', email_verified: true } }] }), false);
+  assert.equal(hasVerifiedEmail({ ...base, identities: [{ provider: 'email', identity_data: { email: 'a@example.test', email_verified: true } }] }), false);
 });
 
 test('my shipments: linked shipments always; unlinked by email only with a verified email; never another account’s', async () => {
@@ -318,6 +335,8 @@ test('notifications: content comes only from the saved quote; caller-supplied co
     assert.equal(s.preferredPickupWindow, 'This week');
   }
   assert.equal(admin.phone, '555-0100');
+  assert.equal(admin.idempotencyKey, 'quote-notification:RA-200001:admin');
+  assert.equal(customer.idempotencyKey, 'quote-notification:RA-200001:customer');
   assert.ok(!JSON.stringify(sent).includes('evil') && !JSON.stringify(sent).includes('Mallory'));
 });
 
@@ -361,7 +380,7 @@ test('notifications: retries stop after the attempt limit', async () => {
   failSends.customer = 99;
   for (let i = 0; i < ledger.MAX_ATTEMPTS; i++) await notify();
   const body = await (await notify()).json();
-  assert.equal(body.results.customer, 'in-progress-or-exhausted');
+  assert.equal(body.results.customer, 'not-sent-retries-exhausted');
   assert.equal(db.quote_notifications.find((r) => r.kind === 'customer').attempts, ledger.MAX_ATTEMPTS);
 });
 
@@ -380,11 +399,42 @@ test('notifications: rate limited (429 after 10 calls in 10 minutes)', async () 
 });
 
 // ---------- rate limiter keys ----------
-test('rate-limit keys: booking uses the visitor address Netlify forwards; direct API ignores that header', () => {
-  const req = { ip: '10.0.0.1', headers: { 'x-nf-client-connection-ip': '203.0.113.9' } };
-  assert.equal(limits.bookingKey(req), 'nf:203.0.113.9');
-  assert.equal(limits.ipKey(req), 'ip:10.0.0.1');
-  assert.equal(limits.bookingKey({ ip: '10.0.0.2', headers: {} }), 'ip:10.0.0.2');
+// HS256 JWT like Netlify's signed proxy header.
+function signJwt(claims, secret) {
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const head = enc({ alg: 'HS256', typ: 'JWT' });
+  const body = enc(claims);
+  const sig = crypto.createHmac('sha256', secret).update(head + '.' + body).digest('base64url');
+  return head + '.' + body + '.' + sig;
+}
+test('Netlify proxy signature: only a valid signature makes the visitor header trusted', () => {
+  const env = { NETLIFY_PROXY_SIGNING_SECRET: 'test-secret' };
+  const nf = '203.0.113.9';
+  const good = { ip: '10.0.0.1', headers: { 'x-nf-client-connection-ip': nf, 'x-nf-sign': signJwt({ site_url: 'x', iat: 1 }, 'test-secret') } };
+  const forged = { ip: '10.0.0.1', headers: { 'x-nf-client-connection-ip': nf, 'x-nf-sign': signJwt({ site_url: 'x' }, 'wrong') } };
+  const expired = { ip: '10.0.0.1', headers: { 'x-nf-client-connection-ip': nf, 'x-nf-sign': signJwt({ exp: 1 }, 'test-secret') } };
+  const unsigned = { ip: '10.0.0.1', headers: { 'x-nf-client-connection-ip': nf } };
+  assert.equal(clientIp.netlifySignatureStatus(good, env), 'valid');
+  assert.equal(clientIp.netlifySignatureStatus(forged, env), 'invalid');
+  assert.equal(clientIp.netlifySignatureStatus(expired, env), 'invalid');
+  assert.equal(clientIp.netlifySignatureStatus(unsigned, env), 'absent');
+  assert.equal(clientIp.netlifySignatureStatus(good, {}), 'not-configured');
+  assert.equal(clientIp.bookingClientKey(good, env), 'nf:203.0.113.9');
+  for (const r of [forged, expired, unsigned]) assert.equal(clientIp.bookingClientKey(r, env), 'ip:10.0.0.1');
+  assert.equal(clientIp.bookingClientKey(good, {}), 'ip:10.0.0.1', 'no secret configured: header ignored');
+  assert.equal(clientIp.directClientKey(good), 'ip:10.0.0.1', 'direct API never uses the header');
+});
+
+test('trusted proxy hops are configurable and bounded; diagnostics reveal no addresses', () => {
+  assert.equal(clientIp.trustProxyHops({}), 1);
+  assert.equal(clientIp.trustProxyHops({ TRUST_PROXY_HOPS: '2' }), 2);
+  for (const bad of ['-1', 'x', '99', '1.5']) assert.equal(clientIp.trustProxyHops({ TRUST_PROXY_HOPS: bad }), 1);
+  const req = { ip: '198.51.100.7', socket: { remoteAddress: '10.1.1.1' }, headers: { 'x-forwarded-for': '198.51.100.7, 172.16.0.5', 'cf-connecting-ip': '198.51.100.7' } };
+  const d = clientIp.requestDiagnostics(req, {});
+  assert.equal(d.forwardedForEntries, 2);
+  assert.ok(d.headersPresent.includes('cf-connecting-ip'));
+  assert.equal(d.forwardedForFingerprints[0], d.clientFingerprint, 'same address, same fingerprint');
+  assert.ok(!JSON.stringify(d).includes('198.51.100.7') && !JSON.stringify(d).includes('10.1.1.1'));
 });
 
 test('rate limiter: separate quotas per client, window expires', () => {
@@ -394,4 +444,56 @@ test('rate limiter: separate quotas per client, window expires', () => {
   assert.deepEqual([run('a'), run('a'), run('a'), run('b')], [200, 200, 429, 200]);
   t = 1500;
   assert.equal(run('a'), 200);
+});
+
+// ---------- follow-up: ledger behavior ----------
+test('ledger: picks up the table automatically after the migration (no restart), without re-sending', async () => {
+  missingTables.add('quote_notifications');
+  const t0 = Date.now();
+  let c = await ledger.claimNotification('RA-200001', 'customer', { now: t0 });
+  assert.deepEqual([c.claimed, c.store], [true, 'memory']);
+  await ledger.recordResult('RA-200001', 'customer', true, null, { now: t0 });
+  // Migration runs: the table appears.
+  missingTables.delete('quote_notifications');
+  c = await ledger.claimNotification('RA-200001', 'customer', { now: t0 + 30 * 1000 });
+  assert.equal(c.store, 'memory', 'still within the re-check interval');
+  assert.equal(c.claimed, false);
+  c = await ledger.claimNotification('RA-200001', 'customer', { now: t0 + ledger.TABLE_RECHECK_MS + 1 });
+  assert.deepEqual([c.claimed, c.status, c.store], [false, 'sent', 'db'], 'already-sent email carried into the table');
+  assert.equal(db.quote_notifications.find((r) => r.kind === 'customer').status, 'sent');
+  c = await ledger.claimNotification('RA-200001', 'admin', { now: t0 + ledger.TABLE_RECHECK_MS + 2 });
+  assert.deepEqual([c.claimed, c.store], [true, 'db']);
+});
+
+test('ledger: if recording a delivery fails, the email is never re-sent automatically', async () => {
+  failUpdates.add('quote_notifications');
+  let body = await (await notify()).json();
+  assert.deepEqual(body.results, { admin: 'sent-not-recorded', customer: 'sent-not-recorded' });
+  assert.equal(sent.length, 2);
+  failUpdates.delete('quote_notifications');
+  assert.deepEqual(db.quote_notifications.map((r) => r.status), ['sending', 'sending']);
+  ledger.resetLedgerForTests(); // restart / other instance
+  body = await (await notify()).json();
+  assert.deepEqual(body.results, { admin: 'outcome-unknown-needs-staff', customer: 'outcome-unknown-needs-staff' });
+  body = await (await call('POST', '/api/notifications/retry/RA-200001', H.employee)).json();
+  assert.deepEqual(body.results, { admin: 'outcome-unknown-needs-staff', customer: 'outcome-unknown-needs-staff' });
+  assert.equal(sent.length, 2, 'no automatic or default-staff resend');
+  // Explicit staff decision re-sends with the SAME provider idempotency key (provider refuses true duplicates within 24h).
+  body = await (await call('POST', '/api/notifications/retry/RA-200001?includeStuck=true', H.employee)).json();
+  assert.deepEqual(body.results, { admin: 'sent', customer: 'sent' });
+  assert.equal(sent[2].idempotencyKey, sent[0].idempotencyKey);
+});
+
+// ---------- follow-up: staff account linking ----------
+test('link account: staff only, valid ids, links only unlinked shipments', async () => {
+  const u = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  assert.equal((await call('POST', '/api/admin/shipments/1/link-account', H.none, { userId: u })).status, 401);
+  assert.equal((await call('POST', '/api/admin/shipments/1/link-account', H.client, { userId: u })).status, 403);
+  assert.equal((await call('POST', '/api/admin/shipments/abc/link-account', H.employee, { userId: u })).status, 400);
+  assert.equal((await call('POST', '/api/admin/shipments/1/link-account', H.employee, { userId: 'nope' })).status, 400);
+  const r = await call('POST', '/api/admin/shipments/1/link-account', H.employee, { userId: u });
+  assert.equal(r.status, 200);
+  assert.equal(db.shipments[0].user_id, u);
+  assert.equal((await call('POST', '/api/admin/shipments/2/link-account', H.admin, { userId: u })).status, 409);
+  assert.equal(db.shipments[1].user_id, 'user-bo', 'already-linked shipment unchanged');
 });

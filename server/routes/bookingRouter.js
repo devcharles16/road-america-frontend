@@ -12,6 +12,7 @@ import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
 import { bookingEmailLookupLimiter, bookingTokenLimiter } from '../middleware/rateLimit.js';
+import { requestDiagnostics } from '../utils/clientIp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const router = express.Router();
@@ -23,6 +24,14 @@ router.use('/api', (req, res, next) => {
   // req.path is relative to this mount, e.g. "/lookup".
   const limiter = EMAIL_LOOKUP_PATHS.has('/api' + req.path) ? bookingEmailLookupLimiter : bookingTokenLimiter;
   return limiter(req, res, next);
+});
+
+// Address-free diagnostics for requests that arrive through Netlify's proxy
+// (shows whether the Netlify signature is present and valid).
+router.get('/api/request-diagnostics', (req, res) => {
+  if (String(process.env.REQUEST_DIAGNOSTICS_DISABLED || '').toLowerCase() === 'true') return res.status(404).end();
+  res.set('Cache-Control', 'no-store');
+  return res.json(requestDiagnostics(req));
 });
 
 const normalizeEmail = s => String(s || '').trim().toLowerCase();

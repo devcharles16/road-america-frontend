@@ -15,6 +15,8 @@ import stripeWebhookRouter from "./routes/stripeWebhookRouter.js";
 import blogRouter from "./routes/blogRouter.js";
 import quoteNotificationsRouter from "./routes/quoteNotificationsRouter.js";
 import bannerRouter from "./routes/bannerRouter.js";
+import { trustProxyHops, requestDiagnostics } from "./utils/clientIp.js";
+import { createRateLimiter } from "./middleware/rateLimit.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
@@ -23,7 +25,10 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 // If behind Render / proxies
-app.set("trust proxy", 1);
+// Number of proxies in front of the backend (TRUST_PROXY_HOPS, default 1).
+// Must match the hosting setup so req.ip is the real visitor address; see
+// GET /api/request-diagnostics.
+app.set("trust proxy", trustProxyHops());
 
 /** =========================================================
  * CORS (FIXED)
@@ -56,6 +61,16 @@ app.use((req, _res, next) => {
     console.log("[REQ]", req.method, req.path, "origin=", req.headers.origin);
   }
   next();
+});
+
+// Address-free request diagnostics (to configure TRUST_PROXY_HOPS and verify
+// the Netlify proxy signature). Shows only salted fingerprints, never IPs.
+// Disable with REQUEST_DIAGNOSTICS_DISABLED=true.
+const diagnosticsLimiter = createRateLimiter({ name: "diagnostics", windowMs: 10 * 60 * 1000, max: 60 });
+app.get("/api/request-diagnostics", diagnosticsLimiter, (req, res) => {
+  if (String(process.env.REQUEST_DIAGNOSTICS_DISABLED || "").toLowerCase() === "true") return res.status(404).end();
+  res.set("Cache-Control", "no-store");
+  return res.json(requestDiagnostics(req));
 });
 
 // Health check

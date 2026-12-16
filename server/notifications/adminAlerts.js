@@ -48,7 +48,7 @@ function formatVehicleHeightMod(value) {
 
 
 
-export async function sendNewQuoteAlert(payload) {
+export async function sendNewQuoteAlert(payload, { idempotencyKey } = {}) {
   const adminEmail = process.env.ADMIN_ALERT_EMAIL;
 
   const {
@@ -166,12 +166,13 @@ export async function sendNewQuoteAlert(payload) {
     to: adminEmail,
     subject,
     html,
+    idempotencyKey,
   });
 }
 
 
 // ✨ NEW: Customer-facing quote confirmation email
-export async function sendQuoteConfirmationEmail(payload) {
+export async function sendQuoteConfirmationEmail(payload, { idempotencyKey } = {}) {
   const {
     firstName,
     lastName,
@@ -225,6 +226,7 @@ export async function sendQuoteConfirmationEmail(payload) {
     to: email,
     subject,
     html,
+    idempotencyKey,
   });
 }
 

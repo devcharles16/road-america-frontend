@@ -1,0 +1,21 @@
+# Redirect rules (moved here from public/_redirects so the booking proxy can be
+# signed). Netlify applies _redirects before netlify.toml, so these rules must
+# live in one place only.
+
+# Booking pages and API are served by the backend on Render. "signed" makes
+# Netlify add an X-NF-Sign JWT signed with the secret stored in the Netlify
+# environment variable NETLIFY_PROXY_SIGNING_SECRET; the backend verifies it
+# before trusting Netlify's visitor-address header for rate limiting.
+# PREREQUISITE before deploying: set NETLIFY_PROXY_SIGNING_SECRET in Netlify
+# (all deploy contexts) and the same value in Render.
+[[redirects]]
+  from = "/book/*"
+  to = "https://road-america-backend.onrender.com/book/:splat"
+  status = 200
+  signed = "NETLIFY_PROXY_SIGNING_SECRET"
+
+# Single-page app fallback (existing files are still served first).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
