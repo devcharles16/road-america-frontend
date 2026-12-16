@@ -55,10 +55,14 @@ const BlogListPage = () => {
                 className="block rounded-2xl border border-[#172B3D]/10 bg-background-warm overflow-hidden hover:border-brand-redSoft hover:bg-background-warm transition"
               >
                 {post.imageUrl && (
-                  <div className="h-40 w-full overflow-hidden">
+                  <div className="aspect-[1200/630] w-full overflow-hidden bg-[#172B3D]/5 sm:aspect-auto sm:h-56">
+                    {/* Saved description when there is one; otherwise decorative,
+                        since the card's title right below names the article. */}
                     <img
                       src={post.imageUrl}
-                      alt={post.title}
+                      alt={post.imageAlt || ""}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   </div>

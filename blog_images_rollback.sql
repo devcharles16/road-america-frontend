@@ -1,0 +1,12 @@
+-- Rollback for blog_images_setup.sql. Usually NOT needed: reverting the code
+-- leaves the column and bucket unused and harmless.
+--
+-- Dropping the column deletes any alt text entered. Back it up first:
+--   select id, slug, image_alt from public.blog_posts where image_alt is not null;
+-- alter table public.blog_posts drop column if exists image_alt;
+--
+-- Removing the updated_at trigger (only weakens detection of dashboard edits):
+-- drop trigger if exists blog_posts_touch_updated_at on public.blog_posts;
+-- drop function if exists public.blog_posts_touch_updated_at();
+--
+-- The bucket is not removed here: deleting it would delete uploaded photos.
