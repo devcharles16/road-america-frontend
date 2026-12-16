@@ -1,8 +1,8 @@
 // src/pages/TermsPage.tsx
 import SEO from "../components/SEO";
 
-// Set to the publication date when this version of the Terms goes live (no longer the viewing date).
-const TERMS_LAST_UPDATED = "November 30, 2026";
+// Effective date of this version: set to the date it is published (Section 15 refers to it).
+const TERMS_EFFECTIVE_DATE = "December 15, 2026";
 
 const TermsPage = () => {
   return (
@@ -16,7 +16,7 @@ const TermsPage = () => {
         <header className="mb-10">
           <h1 className="font-display text-3xl font-bold">Terms &amp; Conditions</h1>
           <p className="mt-2 text-sm text-text-muted">
-            Last updated: {TERMS_LAST_UPDATED}
+            Effective date: {TERMS_EFFECTIVE_DATE}
           </p>
 
           <p className="mt-6 text-sm leading-6 text-text-primary">
@@ -630,14 +630,17 @@ const TermsPage = () => {
               <div className="rounded-xl border border-[#172B3D]/10 bg-[#172B3D]/5 p-4">
                 <p className="text-xs font-semibold text-text-primary">Updates</p>
                 <p className="mt-1 text-xs leading-5 text-text-primary">
-                  Road America Auto Transport may update these Terms at any time by posting the revised version on its website.
+                  Road America Auto Transport may update these Terms periodically. Revised Terms will be
+                  posted on our website with an updated effective date.
                 </p>
               </div>
 
               <div className="rounded-xl border border-[#172B3D]/10 bg-[#172B3D]/5 p-4">
-                <p className="text-xs font-semibold text-text-primary">Acceptance</p>
+                <p className="text-xs font-semibold text-text-primary">Existing Bookings</p>
                 <p className="mt-1 text-xs leading-5 text-text-primary">
-                  Continued use of our services after updates are posted constitutes acceptance of the revised Terms.
+                  Each booking is governed by the version of the Terms in effect when the agreement
+                  became binding. Subsequent revisions will apply only to new bookings unless otherwise
+                  required by law or expressly agreed to by both parties.
                 </p>
               </div>
             </div>
