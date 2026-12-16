@@ -6,7 +6,6 @@ import dotenv from "dotenv";
 import supabase from "./supabaseClient.js";
 import { requireAuth, requireRole, requireOneOf } from "./middleware/auth.js";
 
-import { sendNewQuoteAlert, sendQuoteConfirmationEmail } from "./notifications/adminAlerts.js";
 
 import shipmentsRouter from "./routes/shipmentsRouter.js";
 import bookingRouter from "./routes/bookingRouter.js";
@@ -14,6 +13,8 @@ import hubspotSyncRouter from "./routes/hubspotSyncRouter.js";
 import notificationPreferencesRouter from "./routes/notificationPreferencesRouter.js";
 import stripeWebhookRouter from "./routes/stripeWebhookRouter.js";
 import blogRouter from "./routes/blogRouter.js";
+import quoteNotificationsRouter from "./routes/quoteNotificationsRouter.js";
+import bannerRouter from "./routes/bannerRouter.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
@@ -72,79 +73,14 @@ app.get("/api/health", (_req, res) => {
 // hubspotSyncRouter.js's /hubspot-tracking-status, both calling
 // notifyShipmentStatusChange (server/notifications/shipmentStatusNotifications.js).
 
-/**
- * POST /api/notifications/new-quote
- */
-app.post("/api/notifications/new-quote", async (req, res) => {
-  try {
-    const {
-      firstName,
-      lastName,
-      email,
-      phone,
-      pickup,
-      dropoff,
-      vehicle: vehicleRaw,
-      vehicleYear,
-      vehicleMake,
-      vehicleModel,
-      runningCondition,
-      vehicleHeightMod,
-      transportType,
-      preferredPickupWindow,
-      referenceId,
-    } = req.body || {};
-
-    const vehicleText =
-      (vehicleRaw && String(vehicleRaw).trim()) ||
-      [vehicleYear, vehicleMake, vehicleModel].filter(Boolean).join(" ").trim() ||
-      "-";
-
-    const adminResult = await sendNewQuoteAlert({
-      firstName,
-      lastName,
-      email,
-      phone,
-      pickup,
-      dropoff,
-      vehicle: vehicleText,
-      runningCondition,
-      vehicleHeightMod,
-      transportType,
-      preferredPickupWindow,
-      referenceId,
-    });
-
-    const customerResult = await sendQuoteConfirmationEmail({
-      firstName,
-      lastName,
-      email,
-      pickup,
-      dropoff,
-      vehicle: vehicleText,
-      runningCondition,
-      vehicleHeightMod,
-      transportType,
-      preferredPickupWindow,
-      referenceId,
-    });
-
-    if (adminResult?.success === false) {
-      console.error("Admin alert failed:", adminResult.error || adminResult.err);
-    }
-    if (customerResult?.success === false) {
-      console.error("Customer confirmation failed:", customerResult.error || customerResult.err);
-    }
-
-    return res.json({ ok: true });
-  } catch (err) {
-    console.error("new-quote notification error:", err);
-    return res.status(500).json({ error: "Failed to send quote notifications." });
-  }
-});
+// POST /api/notifications/new-quote (limited to a just-saved quote; see the router).
+app.use("/api/notifications", quoteNotificationsRouter);
 
 // Blog: public /api/blog routes and admin-only /api/admin/blog routes (incl. image upload).
 app.use("/api", blogRouter);
+
+// Site banner: staff-only updates (reads stay public, from the browser).
+app.use("/api", bannerRouter);
 
 // ---------- ADMIN USER MANAGEMENT ROUTES ----------
 app.get("/api/admin/users", requireAuth, requireRole("admin"), async (_req, res) => {

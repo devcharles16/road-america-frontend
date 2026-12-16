@@ -116,30 +116,37 @@ export async function adminConvertQuoteToShipment(
   await res.json().catch(() => null);
 }
 
-/**
- * Marks a quote as "Closed - Not Converted".
- *
- * NOTE: This uses Supabase directly. If your RLS blocks it for admins,
- * we can swap this to a backend endpoint (recommended long-term).
- */
-export async function adminCloseQuoteNotConverted(quoteId: string): Promise<void> {
+// Quote status changes go through the backend (staff role checked there).
+// The browser has no direct access to the quotes table.
+async function adminSetQuoteStatus(
+  quoteId: string,
+  status: "converted" | "closed_not_converted"
+): Promise<void> {
   if (!quoteId) throw new Error("quoteId is required");
-
-  const { error } = await supabase
-    .from("quotes")
-    .update({ quote_status: QUOTE_STATUS_CLOSED_NOT_CONVERTED })
-    .eq("id", quoteId);
-
-  if (error) throw error;
+  const token = await getAccessTokenOrThrow();
+  const res = await fetch(`${API_BASE_URL}/api/admin/quotes/${encodeURIComponent(quoteId)}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    let message = "";
+    try {
+      message = JSON.parse(text)?.error ?? "";
+    } catch {
+      message = text;
+    }
+    throw new Error(message || `Failed to update quote status (error ${res.status})`);
+  }
 }
 
+/** Marks a quote as "Closed - Not Converted". */
+export async function adminCloseQuoteNotConverted(quoteId: string): Promise<void> {
+  await adminSetQuoteStatus(quoteId, "closed_not_converted");
+}
+
+/** Marks a quote as "Converted". */
 export async function adminMarkQuoteAsConverted(quoteId: string): Promise<void> {
-  if (!quoteId) throw new Error("quoteId is required");
-
-  const { error } = await supabase
-    .from("quotes")
-    .update({ quote_status: QUOTE_STATUS_CONVERTED })
-    .eq("id", quoteId);
-
-  if (error) throw error;
+  await adminSetQuoteStatus(quoteId, "converted");
 }

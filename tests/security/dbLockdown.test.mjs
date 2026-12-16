@@ -1,0 +1,158 @@
+// Runs security_lockdown_2026_12_16.sql in real Postgres (PGlite) against a
+// stand-in schema that starts the way production was before the incident
+// (Supabase-style grants to anon/authenticated, permissive policies), then
+// proves, by switching to each role, that unauthorized access fails.
+// Run: npm run test:security
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const MIGRATION = fs.readFileSync(new URL('../../security_lockdown_2026_12_16.sql', import.meta.url), 'utf8');
+const ADMIN_ID = '00000000-0000-0000-0000-00000000000a';
+const CUSTOMER_ID = '00000000-0000-0000-0000-00000000000c';
+let db;
+
+async function as(role, sql, params = [], uid = null) {
+  await db.exec(`set role ${role}`);
+  if (uid) await db.query(`select set_config('test.uid', $1, false)`, [uid]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.exec('reset role');
+  }
+}
+async function denied(role, sql, params = [], uid = null) {
+  await assert.rejects(() => as(role, sql, params, uid), (e) => /permission denied|only be (assigned|changed) by staff|violates row-level security/i.test(e.message), `${role} should be denied: ${sql}`);
+}
+
+before(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    grant usage on schema public to anon, authenticated, service_role;
+    -- Supabase default: new tables in public are granted to the API roles.
+    alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
+    create schema auth;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    grant execute on function auth.uid() to anon, authenticated, service_role;
+
+    create table public.quotes (id uuid primary key default gen_random_uuid(), reference_id text, customer_email text, customer_phone text, quote_status text);
+    create table public.shipments (id bigserial primary key, reference_id text, customer_email text, vin text, status text, user_id uuid);
+    create table public.payment_authorizations (id bigserial primary key, reference_id text);
+    create table public.business_inquiries (id bigserial primary key, email text);
+    create table public.profiles (id uuid primary key, email text, phone text, role text default 'client');
+    create table public.banners (id int primary key, message text, is_active boolean, type text);
+    create table public.blog_posts (id uuid primary key default gen_random_uuid(), title text, status text);
+
+    -- Pre-incident state: permissive policies.
+    alter table public.quotes enable row level security;
+    create policy "anyone reads quotes" on public.quotes for select using (true);
+    create policy "anyone updates quotes" on public.quotes for update using (true);
+    alter table public.shipments enable row level security;
+    create policy "anyone reads shipments" on public.shipments for select using (true);
+    alter table public.banners enable row level security;
+    create policy "Public can read banners" on public.banners for select using (true);
+    create policy "Authenticated can update banners" on public.banners for update to authenticated using (true) with check (true);
+    create policy "Authenticated can insert banners" on public.banners for insert to authenticated with check (true);
+    alter table public.profiles enable row level security;
+    create policy "own profile read" on public.profiles for select to authenticated using (id = auth.uid());
+    create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
+    create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+    alter table public.blog_posts enable row level security;
+    create policy "published posts" on public.blog_posts for select using (status = 'published');
+
+    create function public.convert_quote_to_shipment(p_quote_id uuid) returns uuid language sql as $$ select p_quote_id $$;
+    create function public.update_shipment_status(p_id bigint, p_status text) returns void language sql as $$ select $$;
+    create function public.upsert_booking_details(p_reference_id text) returns void language sql as $$ select $$;
+
+    insert into public.quotes (reference_id, customer_email, quote_status) values ('RA-100001', 'a@example.test', 'Quoted');
+    insert into public.shipments (reference_id, customer_email, vin, status) values ('RA-100001', 'a@example.test', 'VINTEST', 'In Transit');
+    insert into public.profiles (id, email, role) values ('${ADMIN_ID}', 'admin@example.test', 'admin'), ('${CUSTOMER_ID}', 'c@example.test', 'client');
+    insert into public.banners values (1, 'Hello', false, 'info');
+    insert into public.blog_posts (title, status) values ('Public', 'published'), ('Draft', 'draft');
+  `);
+  // Sanity: before the migration the exposure exists (this is the regression).
+  const leaked = await as('anon', 'select vin from public.shipments');
+  assert.equal(leaked.rows.length, 1, 'test setup should reproduce the original exposure');
+
+  await db.exec(MIGRATION);
+  await db.exec(MIGRATION); // safe to re-run
+});
+
+test('quotes and shipments: anon and authenticated cannot read, write or delete', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    await denied(role, 'select * from public.quotes');
+    await denied(role, 'select count(*) from public.shipments');
+    await denied(role, "insert into public.quotes (reference_id) values ('X')");
+    await denied(role, "update public.quotes set quote_status = 'Converted'");
+    await denied(role, 'delete from public.shipments');
+  }
+});
+
+test('quotes and shipments: the backend service role can read, insert and update (not delete)', async () => {
+  assert.equal((await as('service_role', 'select count(*)::int n from public.quotes')).rows[0].n, 1);
+  await as('service_role', "update public.quotes set quote_status = 'Converted' where reference_id = 'RA-100001'");
+  await as('service_role', "insert into public.shipments (reference_id, status) values ('RA-100002', 'Quoted')");
+  await denied('service_role', 'delete from public.shipments');
+});
+
+test('all old permissive policies on quotes/shipments are gone and RLS stays on', async () => {
+  const r = await db.query(`select tablename from pg_policies where tablename in ('quotes','shipments')`);
+  assert.equal(r.rows.length, 0);
+  const rls = await db.query(`select bool_and(relrowsecurity) ok from pg_class where relname in ('quotes','shipments')`);
+  assert.equal(rls.rows[0].ok, true);
+});
+
+test('other server-only tables: no anon/authenticated access', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    await denied(role, 'select * from public.payment_authorizations');
+    await denied(role, 'select * from public.business_inquiries');
+  }
+});
+
+test('backend-only functions cannot be called by anon or authenticated', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    await denied(role, "select public.convert_quote_to_shipment('00000000-0000-0000-0000-000000000001')");
+    await denied(role, "select public.update_shipment_status(1, 'x')");
+  }
+  await as('service_role', "select public.convert_quote_to_shipment('00000000-0000-0000-0000-000000000001')");
+});
+
+test('banner: everyone can read, signed-in browsers can no longer change it', async () => {
+  assert.equal((await as('anon', 'select message from public.banners')).rows[0].message, 'Hello');
+  await denied('authenticated', "update public.banners set message = 'defaced'", [], CUSTOMER_ID);
+  await denied('authenticated', "insert into public.banners values (2, 'x', true, 'info')", [], CUSTOMER_ID);
+  await as('service_role', "update public.banners set message = 'Staff update' where id = 1");
+  assert.equal((await as('anon', 'select message from public.banners')).rows[0].message, 'Staff update');
+});
+
+test('profiles: users edit their own details but cannot grant themselves a role', async () => {
+  await as('authenticated', `update public.profiles set phone = '555' where id = '${CUSTOMER_ID}'`, [], CUSTOMER_ID);
+  await denied('authenticated', `update public.profiles set role = 'admin' where id = '${CUSTOMER_ID}'`, [], CUSTOMER_ID);
+  const NEW_ID = '00000000-0000-0000-0000-00000000000d';
+  await denied('authenticated', `insert into public.profiles (id, email, role) values ('${NEW_ID}', 'n@example.test', 'admin')`, [], NEW_ID);
+  await as('authenticated', `insert into public.profiles (id, email) values ('${NEW_ID}', 'n@example.test')`, [], NEW_ID);
+  // Staff tools (service role) and database admins can still assign roles.
+  await as('service_role', `update public.profiles set role = 'employee' where id = '${NEW_ID}'`);
+  const r = await db.query(`select role from public.profiles where id = '${NEW_ID}'`);
+  assert.equal(r.rows[0].role, 'employee');
+  // A user still cannot read someone else's profile.
+  const other = await as('authenticated', `select * from public.profiles where id = '${ADMIN_ID}'`, [], CUSTOMER_ID);
+  assert.equal(other.rows.length, 0);
+});
+
+test('published blog posts stay publicly readable (unchanged)', async () => {
+  const r = await as('anon', 'select title from public.blog_posts');
+  assert.deepEqual(r.rows.map((x) => x.title), ['Public']);
+});
+
+test('secure default: a NEW table gets no automatic anon/authenticated access', async () => {
+  await db.exec('create table public.future_table (id int)');
+  const r = await db.query(`select has_table_privilege('anon', 'public.future_table', 'select') a,
+                                   has_table_privilege('authenticated', 'public.future_table', 'select') b`);
+  assert.deepEqual(r.rows[0], { a: false, b: false });
+  await denied('anon', 'select * from public.future_table');
+});

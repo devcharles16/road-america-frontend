@@ -22,6 +22,22 @@ export function escapeIlikeWildcards(value) {
   return String(value).replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
+// What the public tracking page may see: progress and route only. No name,
+// email, phone, VIN, vehicle or internal ids (the page only shows these fields).
+export function publicTrackingView(row, status, eta) {
+  return {
+    referenceId: row.reference_id,
+    pickupCity: row.pickup_city,
+    pickupState: row.pickup_state,
+    deliveryCity: row.delivery_city,
+    deliveryState: row.delivery_state,
+    status,
+    eta: eta ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export const ALLOWED_STATUSES = [
   "Request Submitted",
   "Quoted",
@@ -306,6 +322,14 @@ router.post(
   async (req, res) => {
     try {
       const { quoteId } = req.body || {};
+      // Optional customer account to link (sent by the admin screens). Was
+      // previously read without being defined, which made every conversion
+      // end in a 500 after the shipment had already been created.
+      const rawUserId = req.body?.userId;
+      const userId =
+        typeof rawUserId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawUserId)
+          ? rawUserId
+          : null;
       if (!quoteId) {
         return res.status(400).json({ message: "quoteId is required" });
       }
@@ -396,45 +420,21 @@ router.get("/track", async (req, res) => {
       return res.status(400).json({ message: "referenceId and email are required" });
     }
 
+    // Exact, case-insensitive email match. LIKE wildcards (% and _) in the
+    // submitted email are escaped, so "%" can never match someone else's
+    // shipment.
+    const exactEmail = escapeIlikeWildcards(String(email).trim().toLowerCase());
     const { data, error } = await supabase
       .from("shipments")
       .select("*")
       .eq("reference_id", referenceId)
-      .ilike("customer_email", String(email))
+      .ilike("customer_email", exactEmail)
       .maybeSingle();
 
     if (error) throw error;
 
     if (data) {
-      return res.json({
-        id: data.id,
-        referenceId: data.reference_id,
-
-        customerName: data.customer_name,
-        customerEmail: data.customer_email,
-        customerPhone: data.customer_phone,
-
-        pickupCity: data.pickup_city,
-        pickupState: data.pickup_state,
-        deliveryCity: data.delivery_city,
-        deliveryState: data.delivery_state,
-
-        vehicleYear: data.vehicle_year,
-        vehicleMake: data.vehicle_make,
-        vehicleModel: data.vehicle_model,
-        vin: data.vin,
-
-        runningCondition: data.running_condition,
-        transportType: data.transport_type,
-
-        status: data.status,
-        eta: data.eta,
-
-        userId: data.user_id,
-
-        createdAt: data.created_at,
-        updatedAt: data.updated_at,
-      });
+      return res.json(publicTrackingView(data, data.status, data.eta));
     }
 
     // Not booked yet — no shipment exists under this reference. Fall back
@@ -467,35 +467,7 @@ router.get("/track", async (req, res) => {
     if (quoteErr) throw quoteErr;
     if (!quote) return res.status(404).json({ message: "Shipment not found" });
 
-    return res.json({
-      id: quote.id,
-      referenceId: quote.reference_id,
-
-      customerName: quote.customer_name,
-      customerEmail: quote.customer_email,
-      customerPhone: quote.customer_phone,
-
-      pickupCity: quote.pickup_city,
-      pickupState: quote.pickup_state,
-      deliveryCity: quote.delivery_city,
-      deliveryState: quote.delivery_state,
-
-      vehicleYear: quote.vehicle_year,
-      vehicleMake: quote.vehicle_make,
-      vehicleModel: quote.vehicle_model,
-      vin: quote.vin,
-
-      runningCondition: quote.running_condition,
-      transportType: quote.transport_type,
-
-      status: quote.website_tracking_status,
-      eta: null,
-
-      userId: null,
-
-      createdAt: quote.created_at,
-      updatedAt: quote.updated_at,
-    });
+    return res.json(publicTrackingView(quote, quote.website_tracking_status, null));
 
   } catch (err) {
     console.error("Track shipment error:", err);
@@ -522,22 +494,27 @@ router.get(
 
       console.log(`[my-shipments ${rid}] identity`, { userId, email });
 
-      const orParts = [];
-      if (userId) orParts.push(`user_id.eq.${userId}`);
-      if (email) orParts.push(`customer_email.ilike.${email}`);
-
-      if (orParts.length === 0) {
+      if (!userId && !email) {
         console.log(`[my-shipments ${rid}] missing identity -> 401`);
         return res.status(401).json({ message: "Missing user identity" });
       }
 
-      console.log(`[my-shipments ${rid}] querying supabase...`, orParts);
-
-      const { data, error } = await supabase
-        .from("shipments")
-        .select("*")
-        .or(orParts.join(","))
-        .order("created_at", { ascending: false });
+      // Ownership: rows linked to this account, plus rows whose customer email
+      // is exactly this account's email (case-insensitive; LIKE wildcards
+      // escaped). Separate queries, so no filter string is built from user data.
+      const queries = [];
+      if (userId) {
+        queries.push(supabase.from("shipments").select("*").eq("user_id", userId));
+      }
+      if (email) {
+        queries.push(supabase.from("shipments").select("*").ilike("customer_email", escapeIlikeWildcards(email)));
+      }
+      const results = await Promise.all(queries);
+      const failed = results.find((r) => r.error);
+      const byId = new Map();
+      for (const r of results) for (const row of r.data ?? []) byId.set(row.id, row);
+      const data = [...byId.values()].sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
+      const error = failed ? failed.error : null;
 
       console.log(`[my-shipments ${rid}] supabase returned`, {
         error: !!error,
@@ -919,6 +896,80 @@ router.get(
     } catch (err) {
       console.error("Admin booking lookup error:", err);
       return res.status(500).json({ message: "Server error retrieving booking." });
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Staff-only replacements for the admin screens' former direct table access.
+// The browser no longer reads or writes quotes/shipments; these endpoints do,
+// with the server key, after checking the caller is admin or employee.
+// ---------------------------------------------------------------------------
+
+// Statuses shown on the admin dashboard's "Live Shipments" card (unchanged).
+export const LIVE_SHIPMENT_STATUSES = [
+  "Request Submitted",
+  "Submitted",
+  "Quoted",
+  "Pending Booking",
+  "Preparing for Carrier Assignment",
+  "Carrier Assigned",
+  "Driver Assigned",
+  "In Transit",
+];
+
+router.get(
+  "/admin/live-shipments",
+  requireAuth,
+  requireOneOf(["admin", "employee"]),
+  async (_req, res) => {
+    try {
+      const { data, error } = await supabase
+        .from("shipments")
+        .select(
+          "id, referenceId:reference_id, pickup_city, pickup_state, delivery_city, delivery_state, vehicle_year, vehicle_make, vehicle_model, status, updated_at, created_at"
+        )
+        .in("status", LIVE_SHIPMENT_STATUSES)
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .limit(5);
+      if (error) throw error;
+      return res.json(data ?? []);
+    } catch (err) {
+      console.error("live-shipments error:", err);
+      return res.status(500).json({ message: "Failed to load live shipments" });
+    }
+  }
+);
+
+// The only quote-status values staff can set from the Quotes/Shipments pages.
+export const QUOTE_STATUS_ACTIONS = {
+  converted: "Converted",
+  closed_not_converted: "Closed - Not Converted",
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+router.patch(
+  "/admin/quotes/:id/status",
+  requireAuth,
+  requireOneOf(["admin", "employee"]),
+  async (req, res) => {
+    const { id } = req.params;
+    const next = QUOTE_STATUS_ACTIONS[req.body?.status];
+    if (!UUID_RE.test(String(id))) return res.status(400).json({ error: "Invalid quote id." });
+    if (!next) return res.status(400).json({ error: "Unsupported quote status." });
+    try {
+      const { data, error } = await supabase
+        .from("quotes")
+        .update({ quote_status: next })
+        .eq("id", id)
+        .select("id, quote_status")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return res.status(404).json({ error: "Quote not found." });
+      return res.json({ id: data.id, quoteStatus: data.quote_status });
+    } catch (err) {
+      console.error("quote status update error:", err);
+      return res.status(500).json({ error: "Failed to update quote status." });
     }
   }
 );
