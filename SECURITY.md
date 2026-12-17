@@ -61,6 +61,17 @@ For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unle
   - **Confidential:** this repository and its Actions logs are public, so the check prints only a generic PASS/FAIL line. Details go **privately by email** to the owners (secrets `SECURITY_ALERT_RESEND_API_KEY`, `SECURITY_ALERT_TO`, `SECURITY_ALERT_FROM`). A weekly "running normally" email confirms it's alive.
   - **No public alerts:** never post security findings in public issues, pull requests or logs.
 
+- **Backend hourly monitor** (`server/security/securityMonitor.js`): the backend runs the same read-only check (`server/security/exposureCheck.js`) about one minute after startup and then every hour.
+  - It uses the existing Resend setup to email the owners privately, and costs nothing extra.
+  - Emails go only on a new or changed problem, as a reminder every 24 hours while a problem continues, and once when it's resolved.
+  - Logs show only PASS/FAIL.
+  - It refuses any key other than the public anon key.
+  - Settings on Render: `SUPABASE_ANON_KEY` (public value) and `SECURITY_ALERT_TO`. `SECURITY_MONITOR_DISABLED=true` switches it off.
+  - The GitHub "Scheduled checks" workflow stays as an independent backup.
+
+## Pending operational verification
+- **Notification table use** is confirmed only after the next genuine customer quote, not a test submission. Then run, read-only: `select kind, status, count(*) from public.quote_notifications group by 1, 2;`. Expected: `admin / sent` and `customer / sent`.
+
 ## Recommended monitoring (outside this repo)
 - **Logs:** Supabase log drains or alerts for `/rest/v1/*` requests with the `anon` role to any server-only table, and for spikes in 401 or 403 responses.
 - **Advisors:** Supabase Security Advisor, run after every schema change and reviewed weekly.

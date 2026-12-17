@@ -11,6 +11,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { classify, isExposed, TABLES, LOCKED } from '../../scripts/security/check-public-exposure.mjs';
 
+// A key shaped like Supabase's public anon key (the check refuses other keys).
+const ANON_KEY = ['e30', Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url'), 'sig'].join('.');
 const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../scripts/security/check-public-exposure.mjs');
 
 test('locked tables: only "permission denied" is ok; a grant is caught even with zero rows', () => {
@@ -53,7 +55,7 @@ async function runAgainst(handler) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const report = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mon-')), 'report.txt');
   try {
-    const r = await runScript({ SUPABASE_URL: `http://127.0.0.1:${server.address().port}`, SUPABASE_ANON_KEY: 'public-anon', REPORT_FILE: report });
+    const r = await runScript({ SUPABASE_URL: `http://127.0.0.1:${server.address().port}`, SUPABASE_ANON_KEY: ANON_KEY, REPORT_FILE: report });
     return { ...r, report: fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '' };
   } finally {
     server.close();
@@ -85,4 +87,16 @@ test('end to end: healthy state passes; missing configuration fails without deta
   const missing = await runScript({ SUPABASE_URL: '', SUPABASE_ANON_KEY: '' });
   assert.equal(missing.code, 2);
   assert.equal(missing.out.trim(), 'Scheduled check: CONFIG MISSING');
+});
+
+test('the check refuses a service-role key (no requests are made)', async () => {
+  let hits = 0;
+  const server = http.createServer((req, res) => { hits++; res.writeHead(401); res.end(); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const svc = ['e30', Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url'), 'sig'].join('.');
+  const r = await runScript({ SUPABASE_URL: `http://127.0.0.1:${server.address().port}`, SUPABASE_ANON_KEY: svc });
+  server.close();
+  assert.equal(r.code, 2);
+  assert.equal(r.out.trim(), 'Scheduled check: CONFIG MISSING');
+  assert.equal(hits, 0);
 });
