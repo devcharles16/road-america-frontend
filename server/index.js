@@ -17,6 +17,7 @@ import quoteNotificationsRouter from "./routes/quoteNotificationsRouter.js";
 import bannerRouter from "./routes/bannerRouter.js";
 import { trustProxyHops, requestDiagnostics, diagnosticsEnabled } from "./utils/clientIp.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
+import { createSecurityMonitor } from "./security/securityMonitor.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
@@ -181,4 +182,7 @@ app.use("/api", notificationPreferencesRouter);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  // Hourly read-only security check with private email alerts (see
+  // server/security/securityMonitor.js). GitHub "Scheduled checks" is the backup.
+  createSecurityMonitor().start();
 });
