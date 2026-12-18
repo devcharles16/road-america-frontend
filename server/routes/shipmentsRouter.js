@@ -794,24 +794,25 @@ router.delete(
 );
 
 /**
- * ADMIN ONLY: Resolve a material-change review flag on a guided booking's
- * details. Calls resolve_material_change_review(), which locks the row,
+ * ADMIN OR EMPLOYEE: Resolve a material-change review flag on a guided
+ * booking's details (staff handling routine reviews). Calls resolve_material_change_review(), which locks the row,
  * verifies expectedRevision still matches the row's current revision (the
  * admin must be approving the exact state they reviewed, not whatever the
  * row happens to be now — a stale approval is rejected, not silently
  * applied), then atomically approves every material field currently on
  * the row and writes a booking_audit_log entry in the same transaction.
  * This does NOT clear pending_customer_confirmation — that requires the
- * customer's own confirm_booking_revision() call. Employees only get read
- * access per the access-level requirements; discrepancy resolution is an
- * admin action.
+ * customer's own confirm_booking_revision() call. The approving staff member's
+ * user id is recorded as approved_by and on the review_resolved audit entry.
+ * Employees may resolve reviews; this grants nothing else (payment capture,
+ * refunds, pricing and user management are unchanged).
  * POST /api/admin/booking-details/:referenceId/resolve-review
  * Body: { expectedRevision: number }
  */
 router.post(
   "/admin/booking-details/:referenceId/resolve-review",
   requireAuth,
-  requireOneOf(["admin"]),
+  requireOneOf(["admin", "employee"]),
   async (req, res) => {
     try {
       const referenceId = String(req.params.referenceId || "").trim().toUpperCase();
@@ -838,7 +839,7 @@ router.post(
         return res.status(409).json({ message: "This booking is not currently awaiting review." });
       }
 
-      return res.json({ ok: true, status: outcome.status });
+      return res.json({ ok: true, status: outcome.status, approvedBy: req.user?.email || req.user?.id || null });
     } catch (err) {
       console.error("Resolve booking-details review error:", err);
       return res.status(500).json({ message: "Server error resolving review." });
@@ -850,8 +851,8 @@ router.post(
  * ADMIN/EMPLOYEE: Full booking view by reference, for the admin dashboard's
  * Booking Details section — quote, selected package, and booking details
  * in one response, so the dashboard doesn't need direct Supabase access.
- * Audit history is admin-only, per the access-level requirements (employees
- * get everything needed for operational duties, not audit visibility).
+ * Audit history is included for admin and employee staff, who handle booking
+ * reviews and need to see what changed and who approved each revision.
  * GET /api/admin/bookings/:referenceId
  */
 router.get(
@@ -898,16 +899,24 @@ router.get(
         .maybeSingle();
       if (authErr) throw authErr;
 
-      let auditLog = null;
-      if (req.userRole === "admin") {
-        const { data: log, error: logErr } = await supabase
-          .from("booking_audit_log")
-          .select("action, performed_by, performed_at, details")
-          .eq("reference_id", referenceId)
-          .order("performed_at", { ascending: false });
-        if (logErr) throw logErr;
-        auditLog = log;
+      // Audit history for staff who handle reviews (admin and employee): what changed, and who
+      // approved each revision. performed_by_email is looked up for display; best effort.
+      const { data: log, error: logErr } = await supabase
+        .from("booking_audit_log")
+        .select("action, performed_by, performed_at, details")
+        .eq("reference_id", referenceId)
+        .order("performed_at", { ascending: false });
+      if (logErr) throw logErr;
+      const emails = new Map();
+      for (const id of new Set((log || []).map((e) => e.performed_by).filter(Boolean))) {
+        try {
+          const { data: u } = await supabase.auth.admin.getUserById(id);
+          emails.set(id, u?.user?.email || null);
+        } catch {
+          emails.set(id, null);
+        }
       }
+      const auditLog = (log || []).map((e) => ({ ...e, performed_by_email: e.performed_by ? emails.get(e.performed_by) ?? null : null }));
 
       return res.json({ quote, selection: selection || null, details: details || null, authorization: authorization || null, auditLog });
     } catch (err) {

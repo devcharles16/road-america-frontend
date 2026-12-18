@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import LoadingState from "../components/LoadingState";
 import {
@@ -79,13 +80,24 @@ function Field({ label, value }: { label: string; value?: string | number | null
 
 export default function AdminBookingDetailsPage() {
   const { role } = useAuth();
-  const isAdmin = role === "admin";
+  // Admins and employees both handle routine booking reviews; the backend enforces the same rule.
+  const canResolve = role === "admin" || role === "employee";
+  const [searchParams] = useSearchParams();
 
   const [referenceInput, setReferenceInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<AdminBookingView | null>(null);
+
+  // Opened from the staff review email: /admin/bookings?ref=RA-######
+  useEffect(() => {
+    const ref = (searchParams.get("ref") || "").trim().toUpperCase();
+    if (REFERENCE_RE.test(ref)) {
+      setReferenceInput(ref);
+      void loadBooking(ref);
+    }
+  }, [searchParams]);
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();
@@ -94,6 +106,10 @@ export default function AdminBookingDetailsPage() {
       setError("Enter a valid reference, e.g. RA-100210.");
       return;
     }
+    await loadBooking(reference);
+  }
+
+  async function loadBooking(reference: string) {
     setLoading(true);
     setError(null);
     setView(null);
@@ -111,7 +127,7 @@ export default function AdminBookingDetailsPage() {
     const referenceId = view?.quote?.reference_id;
     const revision = view?.details?.revision;
     if (!referenceId || revision == null) return;
-    if (!confirm("Approve the pickup/delivery details currently on file for this booking? This clears the review flag.")) return;
+    if (!confirm(`Approve the booking details currently on file (revision ${revision})? This clears the review so the customer can continue to payment authorization. It does not authorize a card, confirm special requests, set Booking Confirmed, or trigger dispatch.`)) return;
     setResolving(true);
     try {
       await adminResolveBookingReview(referenceId, revision);
@@ -209,6 +225,8 @@ export default function AdminBookingDetailsPage() {
               />
               <Field label="Pricing status" value={quote.pricing_status ?? "Not yet approved"} />
               <Field label="Silver total" value={money(quote.silver_total_price)} />
+              <Field label="Silver paid to Road America" value={money(quote.silver_paid_to_ra)} />
+              <Field label="Silver paid to carrier" value={money(quote.silver_paid_to_carrier)} />
               <Field label="Gold total" value={money(quote.gold_total_price)} />
             </div>
           </div>
@@ -264,7 +282,10 @@ export default function AdminBookingDetailsPage() {
 
                 <div className="mt-4 space-y-1">
                   <Field label="Vehicle available" value={details.vehicle_available_date} />
-                  <Field label="Special instructions" value={details.special_instructions || "None provided"} />
+                  <div className="flex gap-2 text-sm">
+                    <span className="min-w-[160px] font-semibold text-text-muted">Special instructions</span>
+                    <span className="whitespace-pre-wrap text-text-primary">{details.special_instructions || "None provided"}</span>
+                  </div>
                   <Field label="Revision" value={details.revision ?? undefined} />
                   <Field
                     label="Customer confirmation"
@@ -279,7 +300,7 @@ export default function AdminBookingDetailsPage() {
                       match what was originally quoted or previously approved. This booking cannot proceed to
                       payment authorization until this is resolved.
                     </p>
-                    {isAdmin ? (
+                    {canResolve ? (
                       <button
                         onClick={handleResolve}
                         disabled={resolving}
@@ -289,7 +310,7 @@ export default function AdminBookingDetailsPage() {
                       </button>
                     ) : (
                       <p className="mt-2 text-xs text-amber-800">
-                        Only an administrator can resolve this. Escalate if the customer needs to proceed.
+                        Only Road America staff can resolve this. Escalate if the customer needs to proceed.
                       </p>
                     )}
                   </div>
@@ -298,7 +319,7 @@ export default function AdminBookingDetailsPage() {
             )}
           </div>
 
-          {isAdmin && (
+          {canResolve && (
             <div className="rounded-xl border border-[#172B3D]/10 bg-background-warm p-5">
               <h2 className="font-display text-lg font-semibold">Audit history</h2>
               {!view.auditLog || view.auditLog.length === 0 ? (
@@ -311,6 +332,9 @@ export default function AdminBookingDetailsPage() {
                         <span className="font-semibold">{entry.action.replace(/_/g, " ")}</span>
                         <span className="text-text-muted">{formatDateTime(entry.performed_at)}</span>
                       </div>
+                      {entry.performed_by && (
+                        <p className="mt-1 text-xs text-text-muted">By {entry.performed_by_email || entry.performed_by}</p>
+                      )}
                       {entry.details && (
                         <pre className="mt-1 overflow-x-auto text-xs text-text-muted">
                           {JSON.stringify(entry.details, null, 2)}

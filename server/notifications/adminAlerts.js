@@ -340,13 +340,34 @@ function escapeAlertHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-// Staff alert for a guided-booking-details submission that no longer matches
-// what was quoted or last approved (pickup/delivery city, state or ZIP area,
-// availability date, or special instructions — see upsert_booking_details()).
-// Payment authorization stays blocked until an administrator approves the
-// current details on the website admin dashboard (Admin → Bookings), the only
-// place the hold can be released.
-export async function sendRouteChangeReviewAlert({ referenceId, pickup, delivery }) {
+// Escaped, with the customer's line breaks kept readable.
+function alertMultiline(value) {
+  return escapeAlertHtml(value).replace(/\r\n|\r|\n/g, "<br>");
+}
+
+const REVIEW_CELL = "padding:6px 8px; border:1px solid #e5e7eb; vertical-align:top; color:#111827;";
+const REVIEW_HEAD = "padding:6px 8px; border:1px solid #e5e7eb; text-align:left; background-color:#f9fafb; color:#374151;";
+
+function reviewValueCell(v) {
+  if (v == null) return `<td style="${REVIEW_CELL} color:#6b7280;"><em>Not previously submitted</em></td>`;
+  if (String(v).trim() === "") return `<td style="${REVIEW_CELL} color:#6b7280;"><em>(blank)</em></td>`;
+  return `<td style="${REVIEW_CELL}">${alertMultiline(v)}</td>`;
+}
+
+// Staff alert for a booking-details submission that put (or kept) a booking in review.
+// Sent once per revision that enters review, and again for each later customer change while the
+// review is still open, so staff always see the revision they are about to approve.
+//   changes: rows from describeReviewChanges() (utils/bookingReviewChanges.js).
+// Every customer-entered value is escaped.
+export async function sendRouteChangeReviewAlert({
+  referenceId,
+  customerName,
+  revision,
+  updatedWhilePending = false,
+  changes = [],
+  previousInstructions = null,
+  newInstructions = null,
+}) {
   const adminEmail = process.env.ADMIN_ALERT_EMAIL;
   if (!adminEmail) {
     console.error("ADMIN_ALERT_EMAIL is not set.");
@@ -354,43 +375,88 @@ export async function sendRouteChangeReviewAlert({ referenceId, pickup, delivery
   }
 
   const ref = escapeAlertHtml(referenceId);
-  const bookingsUrl = `${process.env.FRONTEND_URL || "https://www.roadamericatransport.com"}/admin/bookings`;
-  pickup = escapeAlertHtml(pickup);
-  delivery = escapeAlertHtml(delivery);
-  const subject = `⚠️ Booking details need review — ${referenceId}`;
+  const bookingUrl = `${process.env.FRONTEND_URL || "https://roadamericatransport.com"}/admin/bookings?ref=${encodeURIComponent(referenceId)}`;
+  const subject = `Booking details need review — ${referenceId}`;
+
+  const triggered = changes.filter((c) => c.triggered);
+  const other = changes.filter((c) => !c.triggered);
+  const row = (c) => `
+                <tr>
+                  <td style="${REVIEW_CELL} font-weight:600;">${escapeAlertHtml(c.label)}</td>
+                  ${reviewValueCell(c.previous)}
+                  ${reviewValueCell(c.submitted)}
+                </tr>`;
+  const table = (title, rows, note) => rows.length === 0 ? "" : `
+            <h3 style="margin:20px 0 6px; font-size:15px; color:#111827;">${title}</h3>
+            ${note ? `<p style="margin:0 0 8px; font-size:13px; color:#6b7280;">${note}</p>` : ""}
+            <table style="border-collapse:collapse; font-size:14px; width:100%;">
+              <thead>
+                <tr>
+                  <th style="${REVIEW_HEAD}">Field</th>
+                  <th style="${REVIEW_HEAD}">Previous value</th>
+                  <th style="${REVIEW_HEAD}">Newly submitted value</th>
+                </tr>
+              </thead>
+              <tbody>${rows.map(row).join("")}
+              </tbody>
+            </table>`;
+
+  const instructionsChanged = String(previousInstructions ?? "").trim() !== String(newInstructions ?? "").trim();
+  const instructionsBlock = !instructionsChanged ? "" : `
+            <h3 style="margin:20px 0 6px; font-size:15px; color:#111827;">Special instructions, in full</h3>
+            <p style="margin:0 0 4px; font-size:13px; font-weight:600; color:#374151;">Previous</p>
+            <div style="padding:10px; border:1px solid #e5e7eb; border-radius:6px; background-color:#f9fafb; color:#111827; font-size:14px; line-height:1.5;">${previousInstructions == null ? "<em>Not previously submitted</em>" : String(previousInstructions).trim() === "" ? "<em>(blank)</em>" : alertMultiline(previousInstructions)}</div>
+            <p style="margin:12px 0 4px; font-size:13px; font-weight:600; color:#374151;">Newly submitted</p>
+            <div style="padding:10px; border:1px solid #e5e7eb; border-radius:6px; background-color:#f9fafb; color:#111827; font-size:14px; line-height:1.5;">${String(newInstructions ?? "").trim() === "" ? "<em>(blank)</em>" : alertMultiline(newInstructions)}</div>`;
+
   const html = `
     <!doctype html>
     <html>
       <head><meta charset="utf-8" /></head>
       <body style="margin:0; padding:0; background-color:#f4f4f5;">
         <div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color:#f4f4f5; padding:20px;">
-          <div style="max-width:600px; margin:0 auto; background-color:#ffffff; border:1px solid #e5e7eb; border-radius:8px; padding:20px;">
-            <h2 style="margin-top:0; color:#111827;">Booking details require review</h2>
-            <p style="color:#374151;">
-              The booking details submitted for <strong>${ref}</strong> no longer match what was
-              quoted or last approved: the pickup or delivery city, state or ZIP area, the
-              vehicle availability date, or the special instructions changed. Payment
-              authorization is blocked until this is resolved.
-            </p>
-            <p style="color:#374151;">
-              To resolve: an administrator opens
-              <a href="${bookingsUrl}" style="color:#1d4ed8;">Admin → Bookings</a>, looks up
-              <strong>${ref}</strong>, checks the audit history for the fields that changed, and
-              either clicks <strong>Approve current details</strong> (the quoted price still
-              applies) or contacts the customer. HubSpot and Central Dispatch cannot clear this hold.
-            </p>
-            <table style="border-collapse:collapse; font-size:14px; width:100%; background-color:#ffffff;">
+          <div style="max-width:680px; margin:0 auto; background-color:#ffffff; border:1px solid #e5e7eb; border-radius:8px; padding:20px; color:#374151; font-size:14px; line-height:1.5;">
+            <h2 style="margin-top:0; color:#111827;">Booking details need review</h2>
+            <table style="border-collapse:collapse; font-size:14px; margin-bottom:12px;">
               <tbody>
-                <tr>
-                  <td style="padding:4px 8px; font-weight:600; color:#374151;">New Pickup:</td>
-                  <td style="padding:4px 8px; color:#111827;">${pickup || "-"}</td>
-                </tr>
-                <tr>
-                  <td style="padding:4px 8px; font-weight:600; color:#374151;">New Delivery:</td>
-                  <td style="padding:4px 8px; color:#111827;">${delivery || "-"}</td>
-                </tr>
+                <tr><td style="padding:2px 12px 2px 0; font-weight:600;">Customer</td><td>${escapeAlertHtml(customerName || "Not on file")}</td></tr>
+                <tr><td style="padding:2px 12px 2px 0; font-weight:600;">Quote reference</td><td>${ref}</td></tr>
+                <tr><td style="padding:2px 12px 2px 0; font-weight:600;">Revision</td><td>${escapeAlertHtml(revision ?? "—")}</td></tr>
               </tbody>
             </table>
+            <p style="margin:0 0 8px;">
+              ${updatedWhilePending
+                ? "The customer changed their booking details again while the booking was already waiting for review."
+                : "The customer's booking details no longer match what was quoted or last approved, so the booking is on hold."}
+              Payment authorization is blocked until the review is resolved.
+            </p>
+            <p style="margin:0 0 8px; padding:10px; background-color:#fffbeb; border:1px solid #fcd34d; border-radius:6px; color:#78350f;">
+              This email shows revision ${escapeAlertHtml(revision ?? "—")}. The customer can still change their details.
+              Always review the latest details in the admin console before approving.
+            </p>
+            ${table("Changes that triggered review", triggered, "These differ from the quoted or last-approved terms.")}
+            ${table("Other changes in this submission", other, "Changed from the previous revision, but did not by themselves require review.")}
+            ${instructionsBlock}
+
+            <p style="margin:20px 0 8px;">
+              <a href="${bookingUrl}" style="display:inline-block; padding:10px 16px; background-color:#b91c1c; color:#ffffff; text-decoration:none; border-radius:6px; font-weight:600;">Open ${ref} in the admin console</a>
+            </p>
+
+            <h3 style="margin:20px 0 6px; font-size:15px; color:#111827;">What to do</h3>
+            <ol style="margin:0 0 12px; padding-left:20px;">
+              <li>Open the booking and review the changes.</li>
+              <li>Resolve routine detail changes yourself. Escalate pricing exceptions, or any commitment outside established policy, to Amilcar.</li>
+              <li>When appropriate, select <strong>Approve current details</strong>, then <strong>OK</strong>.</li>
+              <li>Check that the review shows as resolved and that the customer's existing booking link now offers payment authorization.</li>
+              <li>Contact the customer during office hours (Monday–Friday, 9 a.m.–4:30 p.m. Eastern) and tell them to continue from their booking link.</li>
+            </ol>
+
+            <h3 style="margin:20px 0 6px; font-size:15px; color:#111827;">Important</h3>
+            <ul style="margin:0; padding-left:20px;">
+              <li>HubSpot and Central Dispatch cannot clear this hold. Only <strong>Approve current details</strong> in the admin console releases it.</li>
+              <li>Approving the review does not authorize or charge a card, set Booking Confirmed, trigger dispatch, or confirm special requests with a carrier.</li>
+              <li>Do not present an exact delivery date or a request to leave belongings in the vehicle as guaranteed until it has been confirmed.</li>
+            </ul>
           </div>
         </div>
       </body>
