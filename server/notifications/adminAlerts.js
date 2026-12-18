@@ -331,10 +331,21 @@ export async function sendNewBusinessInquiryAlert(payload) {
 }
 
 
-// Staff alert for a guided-booking-details submission whose pickup/delivery
-// city or state no longer matches the baseline (original quote, or the
-// last-saved booking details) — flags that Central Dispatch pricing may
-// need re-evaluation before this quote can proceed to payment.
+function escapeAlertHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Staff alert for a guided-booking-details submission that no longer matches
+// what was quoted or last approved (pickup/delivery city, state or ZIP area,
+// availability date, or special instructions — see upsert_booking_details()).
+// Payment authorization stays blocked until an administrator approves the
+// current details on the website admin dashboard (Admin → Bookings), the only
+// place the hold can be released.
 export async function sendRouteChangeReviewAlert({ referenceId, pickup, delivery }) {
   const adminEmail = process.env.ADMIN_ALERT_EMAIL;
   if (!adminEmail) {
@@ -342,7 +353,11 @@ export async function sendRouteChangeReviewAlert({ referenceId, pickup, delivery
     return { success: false, error: "ADMIN_ALERT_EMAIL not configured" };
   }
 
-  const subject = `⚠️ Route change needs review — ${referenceId}`;
+  const ref = escapeAlertHtml(referenceId);
+  const bookingsUrl = `${process.env.FRONTEND_URL || "https://www.roadamericatransport.com"}/admin/bookings`;
+  pickup = escapeAlertHtml(pickup);
+  delivery = escapeAlertHtml(delivery);
+  const subject = `⚠️ Booking details need review — ${referenceId}`;
   const html = `
     <!doctype html>
     <html>
@@ -350,13 +365,19 @@ export async function sendRouteChangeReviewAlert({ referenceId, pickup, delivery
       <body style="margin:0; padding:0; background-color:#f4f4f5;">
         <div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color:#f4f4f5; padding:20px;">
           <div style="max-width:600px; margin:0 auto; background-color:#ffffff; border:1px solid #e5e7eb; border-radius:8px; padding:20px;">
-            <h2 style="margin-top:0; color:#111827;">Route change requires review</h2>
+            <h2 style="margin-top:0; color:#111827;">Booking details require review</h2>
             <p style="color:#374151;">
-              A guided-booking submission for <strong>${referenceId}</strong> has a pickup or
-              delivery city/state that no longer matches what was priced. This quote has been
-              placed in review and will not be eligible for payment authorization until a
-              Road America team member resolves it in HubSpot/Central Dispatch and clears the
-              review flag.
+              The booking details submitted for <strong>${ref}</strong> no longer match what was
+              quoted or last approved: the pickup or delivery city, state or ZIP area, the
+              vehicle availability date, or the special instructions changed. Payment
+              authorization is blocked until this is resolved.
+            </p>
+            <p style="color:#374151;">
+              To resolve: an administrator opens
+              <a href="${bookingsUrl}" style="color:#1d4ed8;">Admin → Bookings</a>, looks up
+              <strong>${ref}</strong>, checks the audit history for the fields that changed, and
+              either clicks <strong>Approve current details</strong> (the quoted price still
+              applies) or contacts the customer. HubSpot and Central Dispatch cannot clear this hold.
             </p>
             <table style="border-collapse:collapse; font-size:14px; width:100%; background-color:#ffffff;">
               <tbody>

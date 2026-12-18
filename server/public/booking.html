@@ -188,7 +188,7 @@
    if (!fromReturn) banner('Your booking is confirmed and your payment is authorized, not charged. Please contact our team for any changes.', true);
    hidePayStep();
   } else if (status === 'review_required') {
-   banner('Our team is reviewing the pickup or delivery location on this booking before it can proceed. You can still update the details below.');
+   banner('Our team is reviewing the changes to your booking details before you can proceed.');
    hidePayStep();
   } else if (status === 'ready_for_payment' && !pendingConfirmation) {
    banner('Your booking details are on file. Click "Proceed to secure payment authorization" below to continue.', true);

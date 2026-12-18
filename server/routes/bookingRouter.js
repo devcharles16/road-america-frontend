@@ -301,8 +301,8 @@ router.post('/api/submit-details-by-token', async (req, res) => {
       try {
         await sendRouteChangeReviewAlert({
           referenceId,
-          pickup: `${fields.pickupCity}, ${fields.pickupState}`,
-          delivery: `${fields.deliveryCity}, ${fields.deliveryState}`,
+          pickup: `${fields.pickupCity}, ${fields.pickupState} ${fields.pickupZip}`,
+          delivery: `${fields.deliveryCity}, ${fields.deliveryState} ${fields.deliveryZip}`,
         });
       } catch (err) {
         console.error('Material-change review alert failed for', referenceId, err);
