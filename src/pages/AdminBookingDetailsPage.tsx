@@ -116,8 +116,8 @@ export default function AdminBookingDetailsPage() {
     try {
       const result = await adminGetBooking(reference);
       setView(result);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to load booking.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load booking.");
     } finally {
       setLoading(false);
     }
@@ -133,11 +133,11 @@ export default function AdminBookingDetailsPage() {
       await adminResolveBookingReview(referenceId, revision);
       const refreshed = await adminGetBooking(referenceId);
       setView(refreshed);
-    } catch (e: any) {
+    } catch (e: unknown) {
       // A stale-revision rejection still means the booking changed — the
       // refreshed view below shows what it is now rather than leaving the
       // page showing what the admin reviewed a moment ago.
-      alert(e?.message ?? "Failed to resolve review.");
+      alert(e instanceof Error ? e.message : "Failed to resolve review.");
       try {
         setView(await adminGetBooking(referenceId));
       } catch {

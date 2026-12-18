@@ -15,6 +15,7 @@ import stripeWebhookRouter from "./routes/stripeWebhookRouter.js";
 import blogRouter from "./routes/blogRouter.js";
 import quoteNotificationsRouter from "./routes/quoteNotificationsRouter.js";
 import bannerRouter from "./routes/bannerRouter.js";
+import staffSopRouter from "./routes/staffSopRouter.js";
 import { trustProxyHops, requestDiagnostics, diagnosticsEnabled } from "./utils/clientIp.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { createSecurityMonitor } from "./security/securityMonitor.js";
@@ -96,6 +97,9 @@ app.use("/api", blogRouter);
 
 // Site banner: staff-only updates (reads stay public, from the browser).
 app.use("/api", bannerRouter);
+
+// Staff SOP for the admin console: admin and employee accounts only.
+app.use("/api", staffSopRouter);
 
 // ---------- ADMIN USER MANAGEMENT ROUTES ----------
 app.get("/api/admin/users", requireAuth, requireRole("admin"), async (_req, res) => {

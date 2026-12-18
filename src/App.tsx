@@ -33,6 +33,7 @@ import AdminUsersPage from "./pages/AdminUsersPage";
 import PostLoginRedirectPage from "./pages/PostLoginRedirectPage";
 import AdminQuotesPage from "./pages/AdminQuotesPage";
 import AdminBookingDetailsPage from "./pages/AdminBookingDetailsPage";
+import AdminStaffSopPage from "./pages/AdminStaffSopPage";
 import RequireRoles from "./routes/RequireRoles";
 import LandingPage from "./pages/LandingPage";
 import GlobalBanner from "./components/GlobalBanner";
@@ -114,6 +115,7 @@ function App() {
             <Route index element={<AdminDashboardPage />} />
             <Route path="quotes" element={<AdminQuotesPage />} />
             <Route path="bookings" element={<AdminBookingDetailsPage />} />
+            <Route path="sop" element={<AdminStaffSopPage />} />
             <Route path="shipments" element={<AdminShipmentsPage />} />
             <Route path="blog" element={<AdminBlogPage />} />
             <Route path="banner" element={<AdminBannerPage />} />

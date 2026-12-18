@@ -8,6 +8,7 @@ const adminNavItems = [
   { label: "Dashboard", to: "/admin", roles: ["admin", "employee"] },
   { label: "Shipments", to: "/admin/shipments", roles: ["admin", "employee"] },
   { label: "Bookings", to: "/admin/bookings", roles: ["admin", "employee"] },
+  { label: "Staff SOP", to: "/admin/sop", roles: ["admin", "employee"] },
   { label: "Blog Articles", to: "/admin/blog", roles: ["admin", "employee"] },
   { label: "Banner", to: "/admin/banner", roles: ["admin", "employee"] },
   { label: "Users", to: "/admin/users", roles: ["admin"] },
