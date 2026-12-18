@@ -11,6 +11,7 @@ import { buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
 import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
+import { describeReviewChanges, PREVIOUS_REVISION_COLUMNS } from '../utils/bookingReviewChanges.js';
 import { bookingEmailLookupLimiter, bookingTokenLimiter } from '../middleware/rateLimit.js';
 import { requestDiagnostics, diagnosticsEnabled } from '../utils/clientIp.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -62,6 +63,9 @@ async function getQuote(referenceId) {
     pricingStatus: data.pricing_status,
     runningCondition: data.running_condition,
     modifications: data.vehicle_height_mod,
+    // Server-side only (staff review email); never part of a customer-facing response.
+    customerName: [data.first_name, data.last_name].filter(Boolean).join(' ') || data.customer_name || null,
+    route: { pickup_city: data.pickup_city, pickup_state: data.pickup_state, delivery_city: data.delivery_city, delivery_state: data.delivery_state },
   };
 }
 
@@ -288,6 +292,21 @@ router.post('/api/submit-details-by-token', async (req, res) => {
     // upsertBookingDetails default below). An employee-assisted editing
     // endpoint, when built, must derive actorType/actorId from the
     // authenticated session, never from the request body.
+    // The revision on file before this submission, for the staff review email only. The
+    // database function below makes the review decision on its own locked copy of the row.
+    let previous = null;
+    try {
+      const { data, error } = await supabase
+        .from('booking_details')
+        .select(PREVIOUS_REVISION_COLUMNS)
+        .eq('reference_id', referenceId)
+        .maybeSingle();
+      if (error) throw error;
+      previous = data || null;
+    } catch (err) {
+      console.error(`Could not read previous booking details for ${referenceId}:`, err.message);
+    }
+
     const outcome = await upsertBookingDetails(referenceId, fields);
 
     if (outcome.locked) {
@@ -297,15 +316,26 @@ router.post('/api/submit-details-by-token', async (req, res) => {
       });
     }
 
-    if (outcome.justEnteredReview) {
-      try {
-        await sendRouteChangeReviewAlert({
-          referenceId,
-          pickup: `${fields.pickupCity}, ${fields.pickupState}`,
-          delivery: `${fields.deliveryCity}, ${fields.deliveryState}`,
-        });
-      } catch (err) {
-        console.error('Material-change review alert failed for', referenceId, err);
+    // Staff are emailed when a submission puts the booking in review, and again whenever the
+    // customer changes something while the review is still open, so the email always matches a
+    // revision staff can approve.
+    if (outcome.status === 'review_required') {
+      const changes = describeReviewChanges(previous, fields, quote.route);
+      const updatedWhilePending = !outcome.justEnteredReview;
+      if (outcome.justEnteredReview || changes.some((c) => c.changed)) {
+        try {
+          await sendRouteChangeReviewAlert({
+            referenceId,
+            customerName: quote.customerName,
+            revision: outcome.revision,
+            updatedWhilePending,
+            changes,
+            previousInstructions: previous ? (previous.special_instructions ?? '') : null,
+            newInstructions: fields.specialInstructions ?? '',
+          });
+        } catch (err) {
+          console.error('Material-change review alert failed for', referenceId, err);
+        }
       }
     }
 

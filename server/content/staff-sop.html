@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Road America staff SOP: booking review</title>
+<!--
+  Internal staff SOP (booking review), served only to signed-in admin and employee accounts by
+  GET /api/admin/staff-sop (server/routes/staffSopRouter.js) and shown in a sandboxed frame on
+  Admin → Staff SOP. The repository is public: this file must never contain real customer data.
+  Every name, reference, address, phone number and amount below is an invented example.
+-->
+<style>
+body{margin:0;background:#f1f5f9;color:#172333;font:17px/1.6 Arial,sans-serif}
+main{max-width:1160px;margin:auto;padding:28px 22px}
+header{background:#172333;color:#fff;padding:28px;border-top:8px solid #c8102e;border-radius:12px}
+h1{font-size:34px;line-height:1.2;margin:8px 0}h2{font-size:25px;margin-top:32px}h3{font-size:20px}
+a{color:#a40928}
+section,.note{background:#fff;border-radius:12px;padding:22px;margin-top:18px}
+.access{border-left:7px solid #c47c00;background:#fff6dc}
+.cues{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cue{padding:16px;border-radius:10px;border:2px solid}
+.yellow{background:#fff6dc;border-color:#c47c00}.red{background:#ffe9e9;border-color:#b42332}.green{background:#e6f6ee;border-color:#24794f}
+.cue strong{display:block;font-size:21px}
+.steps{counter-reset:steps;list-style:none;padding:0}
+.steps li{counter-increment:steps;padding:12px 12px 12px 58px;position:relative;border-bottom:1px solid #dbe3ea}
+.steps li:before{content:counter(steps);position:absolute;left:5px;background:#c8102e;color:#fff;border-radius:50%;width:36px;text-align:center;font-weight:bold}
+.flow svg{width:100%;height:auto;max-height:1250px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+th{background:#172333;color:#fff}
+blockquote{border-left:5px solid #c8102e;padding:10px 18px;background:#f8fafc;margin:10px 0}
+details{margin-top:22px}summary{cursor:pointer;font-weight:bold;font-size:21px}
+.phrase{font-size:21px;font-weight:bold}
+.pending{display:inline-block;background:#fff0c2;border:1px solid #c47c00;border-radius:6px;padding:0 6px;font-size:13px;font-weight:bold;color:#7a4b00}
+.caption{font-size:14px;color:#475569}
+.flow-hint{display:none;font-size:14px;color:#475569;margin:0 0 8px}
+/* Booking Details mock-up (invented example data; not a screenshot) */
+.mock{position:relative;border:1px solid #cbd5e1;border-radius:10px;background:#faf7f2;padding:18px;font-size:14px}
+.mock .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.mock .card h4{margin:0 0 8px;font-size:16px}
+.mock .row{display:flex;gap:10px;margin:3px 0}
+.mock .row > span:first-child{min-width:180px;font-weight:bold;color:#64748b}
+.mock .warn{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;color:#78350f;margin-top:10px}
+.mock .btn{display:inline-block;margin-top:8px;background:#d97706;color:#fff;font-weight:bold;border-radius:8px;padding:7px 14px}
+.mock .audit{font-family:Consolas,monospace;font-size:12px;color:#475569;white-space:pre}
+/* Numbered markers sit inline beside the field they point to, so they stay aligned at any width. */
+.pin{display:inline-block;flex:none;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;line-height:20px;text-align:center;font-size:13px;font-weight:bold;box-shadow:0 1px 4px #444;margin-right:6px;vertical-align:middle}
+.training{display:inline-block;background:#172333;color:#fff;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+@media(max-width:700px){.cues{grid-template-columns:1fr}main{padding:12px}h1{font-size:27px}.mock .row{display:block}.mock .row > span:first-child{display:block}table{font-size:13px;table-layout:fixed}td,th{padding:6px;overflow-wrap:anywhere}.mock .audit{white-space:pre-wrap;overflow-wrap:anywhere}.flow{overflow-x:auto}.flow svg{min-width:540px}.flow-hint{display:block}}
+@media print{body{background:#fff;font-size:12pt}main{padding:0}section{break-inside:avoid}.flow svg{max-height:850px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>ROAD AMERICA • INTERNAL STAFF TRAINING</div>
+<h1>Booking review: see it, decide, resolve</h1>
+<p>Quick visual guide for the staff reviewer and authorized reviewers • Procedure verified December 17, 2026</p>
+</header>
+
+<div class="note access">
+<strong>Access status: employee approval is requested, not yet deployed and verified.</strong><br>
+Until the staff reviewer’s employee account can approve on the live site and that has been tested, an administrator releases the hold: the staff reviewer reviews the details and asks Amilcar or an authorized administrator to approve. After rollout, the staff reviewer is the primary reviewer for routine cases. Pricing exceptions and commitments outside established policy still go to Amilcar.
+</div>
+
+<section>
+<h2>Live now vs. pending deployment</h2>
+<table>
+<tr><th>Item</th><th>Live now</th><th>Pending deployment <span class="pending">PENDING</span></th></tr>
+<tr><td>Who can select <strong>Approve current details</strong></td><td>Administrators only</td><td>Administrators and employees (the staff reviewer)</td></tr>
+<tr><td>Audit history (what changed, who approved)</td><td>Administrators only</td><td>Administrators and employees</td></tr>
+<tr><td>Bookings link on a phone or narrow window</td><td>Hidden; open https://roadamericatransport.com/admin/bookings directly</td><td>Shown in a link bar at the top of the admin console</td></tr>
+<tr><td>Staff review email</td><td>Says “route change” and to clear the hold in HubSpot/Central Dispatch (incorrect)</td><td>Subject “Booking details need review — [reference]”: every change with previous and new values, full special instructions, revision, and a direct link to the booking</td></tr>
+<tr><td>Customer banner</td><td>“…reviewing the pickup or delivery location…”</td><td>“Our team is reviewing the changes to your booking details before you can proceed.”</td></tr>
+</table>
+<p>Update this table, and remove the PENDING marks, only after the change is deployed and an employee approval has been tested on a non-customer booking.</p>
+</section>
+
+<h2>Start with the three cues</h2>
+<div class="cues">
+<div class="cue yellow"><strong>REVIEW</strong>Something changed. Read the latest details, including all special instructions. A “location” message can also mean the instructions changed.</div>
+<div class="cue red"><strong>PAUSE</strong>No permission, unclear price, policy exception, or a failed check? Clarify or escalate. Tell the customer you will update them.</div>
+<div class="cue green"><strong>GO</strong>Review resolved and the correct payment option is available? Record it and contact the customer during office hours.</div>
+</div>
+
+<section>
+<h2>Find the right screen</h2>
+<p>Open <a href="https://roadamericatransport.com/admin/bookings" target="_blank" rel="noopener">Admin → Bookings</a>, enter the quote reference and select <strong>Search</strong>. This is not the Shipments &amp; Tracking status dropdown. Once the change is live, the link in the staff email opens the booking directly.</p>
+<div class="mock" role="img" aria-label="Training example: mock-up of the Booking Details page with invented data showing special instructions, revision 4, the review warning, and the Approve current details button">
+<span class="training">Training example • invented data</span>
+<div class="card"><h4>Reference RA-000123 • Silver Cash Discount</h4>Silver paid to Road America: $61.24 • Payment authorization: none yet</div>
+<div class="card">
+<h4>Pickup &amp; delivery details</h4>
+<div class="row"><span>Pickup</span><span>100 Example Street, Orlando, FL 32801 • Contact: Pat Example</span></div>
+<div class="row"><span>Delivery</span><span>200 Example Road, Tampa, FL 33602 • Contact: Sam Example</span></div>
+<div class="row"><span>Vehicle available</span><span>2027-01-02</span></div>
+<div class="row"><span><span class="pin">1</span>Special instructions</span><span>Customer asks for delivery on one specific date and lists personal items to be left in the vehicle. (Example text.)</span></div>
+<div class="row"><span><span class="pin">2</span>Revision</span><span>4</span></div>
+<div class="row"><span>Customer confirmation</span><span>Not required</span></div>
+<div class="warn">The pickup or delivery city/state/ZIP, availability date, or special instructions no longer match what was originally quoted or previously approved. This booking cannot proceed to payment authorization until this is resolved.<br><span class="pin">3</span><span class="btn">Approve current details</span></div>
+</div>
+<div class="card"><h4>Audit history</h4><strong>review flagged</strong><div class="audit">{ "reason": "resubmission does not match quoted or approved terms", "revision": 2,
+  "actor_type": "customer", "mismatched_fields": ["special_instructions"] }</div></div>
+</div>
+<p class="caption"><strong>Training example.</strong> Mock-up with invented data (reference RA-000123, example amounts), not a screenshot of a real booking. The numbered markers match the steps below. Field names follow the live page; <code>mismatched_fields</code> appears in audit entries once the pending audit update is live.</p>
+<ol class="steps">
+<li><strong>Read all special instructions.</strong> A change here can cause review even when the cities match.</li>
+<li><strong>Check the revision.</strong> Review the latest booking, not just the email. Pause if the change affects pricing or needs a promise outside policy.</li>
+<li><strong>Approve current details → OK.</strong> Only an authorized reviewer can release the current revision.</li>
+<li><strong>Check the result.</strong> Audit history must show <strong>review resolved</strong>. Open the customer’s existing link and check the package, the amount payable to Road America and the <strong>Proceed to secure payment authorization</strong> button.</li>
+<li><strong>Record and follow up.</strong> Leave a ticket note and contact the customer during office hours. The customer completes authorization.</li>
+</ol>
+</section>
+
+<section class="flow"><h2>Which path should I take?</h2><p class="flow-hint">Scroll sideways to see the whole chart.</p><svg width="570pt" height="907pt"
+ viewBox="0.00 0.00 570.30 906.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 892.4)">
+<title>flow</title>
+<!-- start -->
+<g id="node1" class="node">
+<title>start</title>
+<path fill="#edf2f7" stroke="#64748b" d="M431.5,-878C431.5,-878 230.5,-878 230.5,-878 224.5,-878 218.5,-872 218.5,-866 218.5,-866 218.5,-854 218.5,-854 218.5,-848 224.5,-842 230.5,-842 230.5,-842 431.5,-842 431.5,-842 437.5,-842 443.5,-848 443.5,-854 443.5,-854 443.5,-866 443.5,-866 443.5,-872 437.5,-878 431.5,-878"/>
+<text text-anchor="middle" x="331" y="-856.3" font-family="Arial" font-size="14.00">Review email or blocked booking</text>
+</g>
+<!-- access -->
+<g id="node2" class="node">
+<title>access</title>
+<path fill="#fff0c2" stroke="#64748b" d="M319.53,-807.47C319.53,-807.47 186.47,-766.53 186.47,-766.53 180.73,-764.76 180.73,-761.24 186.47,-759.47 186.47,-759.47 319.53,-718.53 319.53,-718.53 325.27,-716.76 336.73,-716.76 342.47,-718.53 342.47,-718.53 475.53,-759.47 475.53,-759.47 481.27,-761.24 481.27,-764.76 475.53,-766.53 475.53,-766.53 342.47,-807.47 342.47,-807.47 336.73,-809.24 325.27,-809.24 319.53,-807.47"/>
+<text text-anchor="middle" x="331" y="-766.8" font-family="Arial" font-size="14.00">Bookings access and</text>
+<text text-anchor="middle" x="331" y="-751.8" font-family="Arial" font-size="14.00">approval permission?</text>
+</g>
+<!-- start&#45;&gt;access -->
+<g id="edge1" class="edge">
+<title>start&#45;&gt;access</title>
+<path fill="none" stroke="#475569" d="M331,-841.58C331,-835.61 331,-828.57 331,-821.2"/>
+<polygon fill="#475569" stroke="#475569" points="334.5,-821.03 331,-811.03 327.5,-821.03 334.5,-821.03"/>
+</g>
+<!-- admin -->
+<g id="node3" class="node">
+<title>admin</title>
+<path fill="#fff0c2" stroke="#64748b" d="M346.5,-672C346.5,-672 157.5,-672 157.5,-672 151.5,-672 145.5,-666 145.5,-660 145.5,-660 145.5,-636 145.5,-636 145.5,-630 151.5,-624 157.5,-624 157.5,-624 346.5,-624 346.5,-624 352.5,-624 358.5,-630 358.5,-636 358.5,-636 358.5,-660 358.5,-660 358.5,-666 352.5,-672 346.5,-672"/>
+<text text-anchor="middle" x="252" y="-651.8" font-family="Arial" font-size="14.00">Ask Amilcar / authorized admin</text>
+<text text-anchor="middle" x="252" y="-636.8" font-family="Arial" font-size="14.00">to review and release</text>
+</g>
+<!-- access&#45;&gt;admin -->
+<g id="edge3" class="edge">
+<title>access&#45;&gt;admin</title>
+<path fill="none" stroke="#475569" d="M303.81,-723.11C294.07,-709.18 283.23,-693.66 273.98,-680.44"/>
+<polygon fill="#475569" stroke="#475569" points="276.77,-678.32 268.17,-672.12 271.03,-682.33 276.77,-678.32"/>
+<text text-anchor="middle" x="295" y="-690.4" font-family="Arial" font-size="12.00">No</text>
+</g>
+<!-- review -->
+<g id="node4" class="node">
+<title>review</title>
+<path fill="#edf2f7" stroke="#64748b" d="M432.5,-593C432.5,-593 227.5,-593 227.5,-593 221.5,-593 215.5,-587 215.5,-581 215.5,-581 215.5,-557 215.5,-557 215.5,-551 221.5,-545 227.5,-545 227.5,-545 432.5,-545 432.5,-545 438.5,-545 444.5,-551 444.5,-557 444.5,-557 444.5,-581 444.5,-581 444.5,-587 438.5,-593 432.5,-593"/>
+<text text-anchor="middle" x="330" y="-572.8" font-family="Arial" font-size="14.00">Open latest booking</text>
+<text text-anchor="middle" x="330" y="-557.8" font-family="Arial" font-size="14.00">Read all changes and instructions</text>
+</g>
+<!-- access&#45;&gt;review -->
+<g id="edge2" class="edge">
+<title>access&#45;&gt;review</title>
+<path fill="none" stroke="#475569" d="M355.36,-722.46C369.32,-694.72 382.06,-656.86 371,-624 368.33,-616.08 363.99,-608.4 359.11,-601.43"/>
+<polygon fill="#475569" stroke="#475569" points="361.56,-598.87 352.72,-593.02 355.98,-603.1 361.56,-598.87"/>
+<text text-anchor="middle" x="386" y="-644.9" font-family="Arial" font-size="12.00">Yes</text>
+</g>
+<!-- admin&#45;&gt;review -->
+<g id="edge4" class="edge">
+<title>admin&#45;&gt;review</title>
+<path fill="none" stroke="#475569" d="M275.4,-623.9C282.96,-616.44 291.46,-608.05 299.45,-600.16"/>
+<polygon fill="#475569" stroke="#475569" points="301.96,-602.6 306.61,-593.09 297.04,-597.62 301.96,-602.6"/>
+</g>
+<!-- routine -->
+<g id="node5" class="node">
+<title>routine</title>
+<path fill="#fff0c2" stroke="#64748b" d="M223.64,-510.13C223.64,-510.13 105.36,-469.87 105.36,-469.87 99.68,-467.93 99.68,-464.07 105.36,-462.13 105.36,-462.13 223.64,-421.87 223.64,-421.87 229.32,-419.93 240.68,-419.93 246.36,-421.87 246.36,-421.87 364.64,-462.13 364.64,-462.13 370.32,-464.07 370.32,-467.93 364.64,-469.87 364.64,-469.87 246.36,-510.13 246.36,-510.13 240.68,-512.07 229.32,-512.07 223.64,-510.13"/>
+<text text-anchor="middle" x="235" y="-469.8" font-family="Arial" font-size="14.00">Within pricing and</text>
+<text text-anchor="middle" x="235" y="-454.8" font-family="Arial" font-size="14.00">established policy?</text>
+</g>
+<!-- review&#45;&gt;routine -->
+<g id="edge5" class="edge">
+<title>review&#45;&gt;routine</title>
+<path fill="none" stroke="#475569" d="M308.21,-544.83C298.5,-534.51 286.74,-522.01 275.51,-510.07"/>
+<polygon fill="#475569" stroke="#475569" points="278.02,-507.62 268.62,-502.74 272.92,-512.42 278.02,-507.62"/>
+</g>
+<!-- pause -->
+<g id="node6" class="node">
+<title>pause</title>
+<path fill="#ffe3e3" stroke="#64748b" d="M529.5,-375C529.5,-375 322.5,-375 322.5,-375 316.5,-375 310.5,-369 310.5,-363 310.5,-363 310.5,-339 310.5,-339 310.5,-333 316.5,-327 322.5,-327 322.5,-327 529.5,-327 529.5,-327 535.5,-327 541.5,-333 541.5,-339 541.5,-339 541.5,-363 541.5,-363 541.5,-369 535.5,-375 529.5,-375"/>
+<text text-anchor="middle" x="426" y="-354.8" font-family="Arial" font-size="14.00">PAUSE: clarify or escalate</text>
+<text text-anchor="middle" x="426" y="-339.8" font-family="Arial" font-size="14.00">Update customer; await resolution</text>
+</g>
+<!-- routine&#45;&gt;pause -->
+<g id="edge6" class="edge">
+<title>routine&#45;&gt;pause</title>
+<path fill="none" stroke="#475569" d="M278.92,-432.68C298.65,-418.79 322.52,-402.83 345,-390 351.21,-386.45 357.81,-382.95 364.46,-379.6"/>
+<polygon fill="#475569" stroke="#475569" points="366.11,-382.69 373.52,-375.12 363.01,-376.41 366.11,-382.69"/>
+<text text-anchor="middle" x="376" y="-393.4" font-family="Arial" font-size="12.00">No / unsure</text>
+</g>
+<!-- approve -->
+<g id="node7" class="node">
+<title>approve</title>
+<path fill="#edf2f7" stroke="#64748b" d="M273.5,-375C273.5,-375 80.5,-375 80.5,-375 74.5,-375 68.5,-369 68.5,-363 68.5,-363 68.5,-339 68.5,-339 68.5,-333 74.5,-327 80.5,-327 80.5,-327 273.5,-327 273.5,-327 279.5,-327 285.5,-333 285.5,-339 285.5,-339 285.5,-363 285.5,-363 285.5,-369 279.5,-375 273.5,-375"/>
+<text text-anchor="middle" x="177" y="-354.8" font-family="Arial" font-size="14.00">Approve current details → OK</text>
+<text text-anchor="middle" x="177" y="-339.8" font-family="Arial" font-size="14.00">Use the latest reviewed revision</text>
+</g>
+<!-- routine&#45;&gt;approve -->
+<g id="edge8" class="edge">
+<title>routine&#45;&gt;approve</title>
+<path fill="none" stroke="#475569" d="M214.39,-424.84C207.59,-411.6 200.12,-397.04 193.65,-384.45"/>
+<polygon fill="#475569" stroke="#475569" points="196.62,-382.55 188.94,-375.25 190.39,-385.75 196.62,-382.55"/>
+<text text-anchor="middle" x="213" y="-393.4" font-family="Arial" font-size="12.00">Yes</text>
+</g>
+<!-- pause&#45;&gt;review -->
+<g id="edge7" class="edge">
+<title>pause&#45;&gt;review</title>
+<path fill="none" stroke="#475569" d="M424.8,-375.01C422.19,-407.89 413.95,-469.27 388,-514 382.98,-522.66 376.12,-530.76 368.89,-537.91"/>
+<polygon fill="#475569" stroke="#475569" points="366.5,-535.36 361.58,-544.74 371.28,-540.47 366.5,-535.36"/>
+<text text-anchor="middle" x="445" y="-462.9" font-family="Arial" font-size="12.00">Resolved</text>
+</g>
+<!-- clear -->
+<g id="node8" class="node">
+<title>clear</title>
+<path fill="#fff0c2" stroke="#64748b" d="M165.69,-291.98C165.69,-291.98 11.31,-237.02 11.31,-237.02 5.65,-235.01 5.65,-230.99 11.31,-228.98 11.31,-228.98 165.69,-174.02 165.69,-174.02 171.35,-172.01 182.65,-172.01 188.31,-174.02 188.31,-174.02 342.69,-228.98 342.69,-228.98 348.35,-230.99 348.35,-235.01 342.69,-237.02 342.69,-237.02 188.31,-291.98 188.31,-291.98 182.65,-293.99 171.35,-293.99 165.69,-291.98"/>
+<text text-anchor="middle" x="177" y="-244.3" font-family="Arial" font-size="14.00">Review resolved AND</text>
+<text text-anchor="middle" x="177" y="-229.3" font-family="Arial" font-size="14.00">payment button available</text>
+<text text-anchor="middle" x="177" y="-214.3" font-family="Arial" font-size="14.00">with correct amount?</text>
+</g>
+<!-- approve&#45;&gt;clear -->
+<g id="edge9" class="edge">
+<title>approve&#45;&gt;clear</title>
+<path fill="none" stroke="#475569" d="M177,-326.8C177,-320.62 177,-313.6 177,-306.26"/>
+<polygon fill="#475569" stroke="#475569" points="180.5,-306.09 177,-296.09 173.5,-306.09 180.5,-306.09"/>
+</g>
+<!-- investigate -->
+<g id="node9" class="node">
+<title>investigate</title>
+<path fill="#ffe3e3" stroke="#64748b" d="M251.5,-127C251.5,-127 56.5,-127 56.5,-127 50.5,-127 44.5,-121 44.5,-115 44.5,-115 44.5,-91 44.5,-91 44.5,-85 50.5,-79 56.5,-79 56.5,-79 251.5,-79 251.5,-79 257.5,-79 263.5,-85 263.5,-91 263.5,-91 263.5,-115 263.5,-115 263.5,-121 257.5,-127 251.5,-127"/>
+<text text-anchor="middle" x="154" y="-106.8" font-family="Arial" font-size="14.00">PAUSE: investigate</text>
+<text text-anchor="middle" x="154" y="-91.8" font-family="Arial" font-size="14.00">Do not ask customer to retry yet</text>
+</g>
+<!-- clear&#45;&gt;investigate -->
+<g id="edge10" class="edge">
+<title>clear&#45;&gt;investigate</title>
+<path fill="none" stroke="#475569" d="M166.51,-173.62C164.27,-161.13 161.97,-148.35 159.97,-137.2"/>
+<polygon fill="#475569" stroke="#475569" points="163.36,-136.31 158.15,-127.08 156.47,-137.55 163.36,-136.31"/>
+<text text-anchor="middle" x="171" y="-145.4" font-family="Arial" font-size="12.00">No</text>
+</g>
+<!-- ready -->
+<g id="node10" class="node">
+<title>ready</title>
+<path fill="#d9f4e7" stroke="#64748b" d="M525,-127C525,-127 301,-127 301,-127 295,-127 289,-121 289,-115 289,-115 289,-91 289,-91 289,-85 295,-79 301,-79 301,-79 525,-79 525,-79 531,-79 537,-85 537,-91 537,-91 537,-115 537,-115 537,-121 531,-127 525,-127"/>
+<text text-anchor="middle" x="413" y="-106.8" font-family="Arial" font-size="14.00">GO: record ticket note</text>
+<text text-anchor="middle" x="413" y="-91.8" font-family="Arial" font-size="14.00">Contact customer during office hours</text>
+</g>
+<!-- clear&#45;&gt;ready -->
+<g id="edge11" class="edge">
+<title>clear&#45;&gt;ready</title>
+<path fill="none" stroke="#475569" d="M246.21,-194.46C283.17,-174.42 327.87,-150.17 361.7,-131.83"/>
+<polygon fill="#475569" stroke="#475569" points="363.37,-134.9 370.49,-127.06 360.03,-128.75 363.37,-134.9"/>
+<text text-anchor="middle" x="347" y="-145.4" font-family="Arial" font-size="12.00">Yes</text>
+</g>
+<!-- customer -->
+<g id="node11" class="node">
+<title>customer</title>
+<path fill="#d9f4e7" stroke="#64748b" d="M523,-48C523,-48 303,-48 303,-48 297,-48 291,-42 291,-36 291,-36 291,-12 291,-12 291,-6 297,0 303,0 303,0 523,0 523,0 529,0 535,-6 535,-12 535,-12 535,-36 535,-36 535,-42 529,-48 523,-48"/>
+<text text-anchor="middle" x="413" y="-27.8" font-family="Arial" font-size="14.00">Customer authorizes payment</text>
+<text text-anchor="middle" x="413" y="-12.8" font-family="Arial" font-size="14.00">Verify actual result before next steps</text>
+</g>
+<!-- ready&#45;&gt;customer -->
+<g id="edge12" class="edge">
+<title>ready&#45;&gt;customer</title>
+<path fill="none" stroke="#475569" d="M413,-78.9C413,-72.5 413,-65.43 413,-58.57"/>
+<polygon fill="#475569" stroke="#475569" points="416.5,-58.09 413,-48.09 409.5,-58.09 416.5,-58.09"/>
+</g>
+</g>
+</svg>
+</section>
+
+<section>
+<h2>Keep these checkpoints separate</h2>
+<table>
+<tr><th>What you see</th><th>What it means</th><th>Your next action</th></tr>
+<tr><td>Review resolved</td><td>Current details released for authorization. No payment has been made by this action.</td><td>Check the customer page and record the result.</td></tr>
+<tr><td>Payment button available</td><td>The customer can start authorization. This is not proof of an authorized card.</td><td>Send the existing booking link during office hours.</td></tr>
+<tr><td>Actual payment authorization verified</td><td>The customer completed authorization.</td><td>Complete the required booking-readiness checks before Booking Confirmed.</td></tr>
+<tr><td>Booking Confirmed = Yes</td><td>A staff member has confirmed the booking is ready after the required checks.</td><td>Never use it to bypass a review or payment requirement.</td></tr>
+</table>
+<p><strong>Approval does not guarantee an exact delivery date or carrier acceptance of personal belongings.</strong> Clarify any request still awaiting confirmation.</p>
+<p class="phrase">“Review the changes. Approve only within my permission and policy. Check the release. Let the customer authorize.”</p>
+</section>
+
+<section>
+<h2>What to tell the customer</h2>
+<h3>While waiting</h3>
+<blockquote>Hi [Name], your updated booking details need a review before you can proceed with payment authorization. I have referred this for review and will update you once you can continue. Thank you for your patience.</blockquote>
+<h3>After the release is verified</h3>
+<blockquote>Hi [Name], the review is complete and you can now continue with your [Silver/Gold] booking. Please reopen your booking link and select “Proceed to secure payment authorization” for [verified RA amount]. Your booking details are already saved. [If applicable: Your requested delivery date and personal belongings still require carrier confirmation.]</blockquote>
+<p><strong>Office hours:</strong> Monday–Friday, 9:00 a.m.–4:30 p.m. Eastern. Follow up the next business day if resolved after hours.</p>
+<p><strong>Ticket note:</strong> reference • approved revision • reviewer • review resolved • package and RA amount checked • customer follow-up due • requests still unconfirmed.</p>
+</section>
+
+<details open>
+<summary>Full procedure and other exceptions</summary>
+<section>
+<h2>Scope and verification</h2>
+<p>The booking-review procedure was verified on the live website on December 17, 2026 with administrator access. Other sections keep the December 5, 2026 draft procedures; their statements about posting launch status, quote renewal and workflow wiring are historical and need separate verification before use.</p>
+
+<h2>Process map</h2>
+<p>Customer submits website request → Website generates quote number → Customer receives quote → Customer selects Gold or Silver and completes secure booking → Any booking review is resolved → Payment authorization and booking details are verified → Staff marks Booking Confirmed = Yes under the documented procedure → Readiness checks pass → Fulfillment Request is set to Trigger → Central Dispatch posting is attempted → HubSpot records Posted + Listing ID, or Failed → Staff handles any exception.</p>
+<p>The December 5 draft described the steps from readiness checks through automatic posting as planned after launch. This guide does not verify their current live configuration.</p>
+
+<h2>Staff steps</h2>
+<ol>
+<li>Find the request in HubSpot using the quote number or customer details. Check for an existing request before creating another.</li>
+<li>Review the vehicle, running condition, modifications, pickup/delivery locations and contacts, requested date, and special instructions. Correct missing or conflicting details before proceeding. Refer pricing issues to Amilcar.</li>
+<li>The customer selects Gold or Silver, accepts the terms, and authorizes payment using the secure booking link. Never collect card information by phone. Gold: the customer pays Road America and Road America pays the carrier. Silver: the customer pays Road America’s portion and pays the carrier separately. If the booking shows a review warning, follow the booking-review procedure below.</li>
+<li>Verify the booking details and the actual payment authorization. Mark Booking Confirmed = Yes only when the booking is ready. Never manually mark payment Authorized just to make a request proceed. See “How Booking Confirmed is set” below.</li>
+<li>The December 5 readiness design requests posting only when payment is Authorized, Booking Confirmed is Yes, Listing ID is blank, posting status is not Posting/Posted/Failed, and the ticket is in Road America - Lead Intake. Verify the live workflow before relying on this design.</li>
+<li>Check the result in HubSpot. Posting means the attempt has started. Posted plus a Listing ID means a listing was created. Failed requires review. Posting alone does not mean a carrier has been assigned and does not authorize payment capture.</li>
+</ol>
+
+<h2>How Booking Confirmed is set</h2>
+<ul>
+<li><strong>It is a manual HubSpot ticket field.</strong> “Booking Confirmed” (internal name <code>booking_confirmed</code>) is a Yes/No dropdown on the ticket. It is not a calculated property. New tickets start at “No” automatically (HubSpot records the source as the property’s default value).</li>
+<li><strong>The website never sets it.</strong> The website and its backend never read or write Booking Confirmed. Releasing a review, the customer’s card authorization and Stripe’s confirmation all leave it unchanged.</li>
+<li><strong>Procedure:</strong> a staff member sets it to Yes by hand, only after the booking details and the actual payment authorization have been verified.</li>
+<li><strong>Not yet verified:</strong> whether any HubSpot workflow also changes it. The one booking checked (December 2026) had never been changed from the default “No”, so its history could not show what sets “Yes”. Until verified, do not assume a workflow will set it, and do not set it while a review is pending.</li>
+</ul>
+
+<h2>Booking details need review: procedure</h2>
+<h3>When to use this procedure</h3>
+<p>Use it when a customer cannot continue to payment authorization because the booking needs review, or staff receive a booking-review alert. Changes to special instructions can trigger review even when the cities are unchanged. Pickup or delivery city, state or ZIP changes and availability-date changes also trigger review.</p>
+<p>Until the pending update is live, the customer banner and staff alert describe a pickup/delivery location change even for an instructions-only change. Do not assume the customer changed the route because of that wording.</p>
+
+<h3>Staff reviewer: identify and review <span class="pending">APPROVAL PENDING</span></h3>
+<ol>
+<li>Find the existing ticket by quote reference. Do not create a duplicate request or send a separate invoice to work around the hold.</li>
+<li>Review the customer’s message and the saved addresses, availability and special instructions. Record the quote number and what needs attention in the ticket.</li>
+<li>Until employee approval access is deployed and verified, ask Amilcar or an authorized administrator to approve. After rollout, resolve routine reviews yourself using the steps below; escalate pricing exceptions and commitments outside established policy to Amilcar. The release control is on the website’s Booking Details page, not the HubSpot ticket or Central Dispatch.</li>
+<li>If the review cannot be completed promptly, tell the customer to hold and that you will update them once resolved. If a technical issue needs investigation, escalate it. A normal review hold alone does not prove a technical failure.</li>
+<li>Leave payment, card-hold, Booking Confirmed, shipment status and fulfillment-trigger fields unchanged while review is pending. CD Pricing Status = Approved does not clear this separate booking-review hold.</li>
+</ol>
+
+<h3>Authorized reviewer: review and release</h3>
+<ol>
+<li>Sign in with an authorized role. Administrator approval is verified; employee approval is <span class="pending">PENDING</span> deployment and verification.</li>
+<li>Open <strong>Booking Details</strong> directly: https://roadamericatransport.com/admin/bookings. The Shipments &amp; Tracking status dropdown is not the release control.</li>
+<li>Enter the quote reference and select <strong>Search</strong>. Verify the customer, vehicle, selected package and prices.</li>
+<li>Read the current pickup/delivery details, availability date and all special instructions. Check the revision number and audit history. Resolve any pricing or material-term issue before approving. Do not assume an exact delivery date or belongings request has been accepted by a carrier.</li>
+<li>When the current details are approved to proceed, select <strong>Approve current details</strong>.</li>
+<li>Confirm with <strong>OK</strong>.</li>
+<li>Verify that the review warning disappears and the audit history adds <strong>review resolved</strong> for the current revision. If the page reports that the booking changed since you reviewed it, reload and review the latest details before approving again.</li>
+<li>Reopen the customer’s existing booking link without editing or resubmitting the form. Verify the selected package and the amount payable to Road America. Check that the page says the details are on file and shows <strong>Proceed to secure payment authorization</strong>.</li>
+<li>Stop at this verification. Do not enter card details or authorize payment on the customer’s behalf. Record the result in the HubSpot ticket.</li>
+</ol>
+<p>If approval fails, the warning remains, the price differs, or the link is expired or unusable, escalate for investigation before telling the customer to retry. Do not repeatedly change statuses or recreate the booking as a workaround.</p>
+
+<h3>What approval does and does not mean</h3>
+<p>Only <strong>Approve current details</strong> on the website releases the hold; HubSpot and Central Dispatch cannot clear it.</p>
+<p>Approval clears the review hold for the current details and lets the customer start payment authorization. It does not authorize or charge a card, set payment to Authorized, set Booking Confirmed, assign a carrier, or trigger dispatch. It does not confirm special requests with a carrier. A later change to reviewed details can trigger a new review.</p>
+
+<h3>Staff reviewer: follow up after verification</h3>
+<ol>
+<li>Verify the release and the customer-page check yourself if authorized, or read the authorized reviewer’s ticket note.</li>
+<li>During office hours, Monday to Friday, 9:00 a.m. to 4:30 p.m. Eastern, contact the customer with their existing booking link. If resolved after hours, resume the next business day.</li>
+<li>Tell the customer to reopen the link and select <strong>Proceed to secure payment authorization</strong>. Their details are already saved; they do not need to resubmit unchanged details.</li>
+<li>State the verified amount payable to Road America. For Silver, explain that the carrier balance is paid separately at delivery. Do not reuse another customer’s amounts.</li>
+<li>Clarify any special requests still awaiting carrier confirmation, including exact dates or personal belongings, rather than presenting them as guaranteed.</li>
+<li>After the customer completes authorization, verify the actual authorization result before booking confirmation and fulfillment checks. An available payment button is not proof of authorization.</li>
+</ol>
+
+<h3>Worked example (anonymised)</h3>
+<ul>
+<li>A Silver booking went into review at revision 2 because the customer added to the special instructions after the first submission. The route, state and ZIP were unchanged. The customer resubmitted twice more (revision 4).</li>
+<li>An administrator read the instructions, selected <strong>Approve current details</strong>, confirmed <strong>OK</strong>, and the audit history recorded <strong>review resolved</strong> for revision 4.</li>
+<li>The customer page then showed the saved-details confirmation and <strong>Proceed to secure payment authorization</strong> at the quoted amount. No payment authorization was performed during the check.</li>
+<li>The customer’s requested delivery date and personal-belongings request remained subject to carrier confirmation.</li>
+</ul>
+
+<h2>Other exceptions</h2>
+<p>These procedures are retained from the December 5 draft unless stated otherwise.</p>
+<ul>
+<li>Missing details: correct the information and ask Amilcar to review before proceeding. For a booking-review warning, use the procedure above.</li>
+<li>Failed posting: check the failure task, if enabled, and the shared inbox info@roadamericatransport.com. Check Central Dispatch before any retry because a listing may already exist. If found, confirm it matches the request, then record its ID and Posted status. If absent or uncertain, forward the quote number and error to Amilcar. Do not clear a Listing ID or repeatedly trigger posting.</li>
+<li>Status stays Posting: ask Amilcar to investigate before retrying.</li>
+<li>Phone customer: find an existing request first. For a new request, complete the website form on the customer’s behalf using their email so the website generates the quote number. The customer completes secure booking and payment.</li>
+<li>Expired quote: the December 5 draft said renewal was planned and described submitting a new website request after confirming details, noting the new reference on the old ticket, and marking the old request superseded. Confirm the current renewal procedure with Amilcar before using that historical fallback. Do not reuse an expired booking link or extend the old price.</li>
+<li>Cancellation or changed shipment after posting: notify Amilcar before further action so the listing, booking and payment can be handled together.</li>
+</ul>
+
+<h2>Handoff after posting</h2>
+<p>Carrier review, documents, acceptance, assignment and pickup/delivery tracking require their own verified SOP. Do not promise a confirmed carrier based only on Posted status. Payment capture follows the approved confirmed-carrier-assignment process, not listing creation.</p>
+</section>
+</details>
+</main>
+</body>
+</html>

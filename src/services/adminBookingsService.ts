@@ -20,6 +20,8 @@ export type AdminBookingQuote = {
   vehicle_height_mod?: string | null;
   pricing_status?: string | null;
   silver_total_price?: number | null;
+  silver_paid_to_ra?: number | null;
+  silver_paid_to_carrier?: number | null;
   gold_total_price?: number | null;
 };
 
@@ -57,6 +59,7 @@ export type AdminBookingDetails = {
 export type AdminBookingAuditEntry = {
   action: string;
   performed_by?: string | null;
+  performed_by_email?: string | null;
   performed_at: string;
   details?: Record<string, unknown> | null;
 };
@@ -102,8 +105,7 @@ async function parseJsonOrThrow(res: Response, fallbackMessage: string) {
 /**
  * Looks up a booking by RA-###### reference for the admin/employee
  * dashboard. Returns quote + package selection + booking details (if any)
- * + audit log (admin only — the backend omits it entirely for employees,
- * not just hides it client-side).
+ * + audit log (for admin and employee staff, with who performed each entry).
  */
 export async function adminGetBooking(referenceId: string): Promise<AdminBookingView> {
   const token = await getAccessTokenOrThrow();
@@ -114,8 +116,9 @@ export async function adminGetBooking(referenceId: string): Promise<AdminBooking
 }
 
 /**
- * Admin-only: approves every material field currently on the booking's
- * details as valid, clearing the review_required flag. Does not clear a
+ * Admin or employee: approves every material field currently on the booking's
+ * details as valid, clearing the review_required flag. The backend records
+ * who approved the revision. Does not clear a
  * pending customer-confirmation requirement, if one exists — only the
  * customer's own confirmation can do that.
  *
@@ -127,7 +130,7 @@ export async function adminGetBooking(referenceId: string): Promise<AdminBooking
 export async function adminResolveBookingReview(
   referenceId: string,
   expectedRevision: number
-): Promise<{ ok: boolean; status: string }> {
+): Promise<{ ok: boolean; status: string; approvedBy?: string | null }> {
   const token = await getAccessTokenOrThrow();
   const res = await fetch(
     `${API_BASE_URL}/api/admin/booking-details/${encodeURIComponent(referenceId)}/resolve-review`,
