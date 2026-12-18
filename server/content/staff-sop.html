@@ -28,25 +28,27 @@ section,.note{background:#fff;border-radius:12px;padding:22px;margin-top:18px}
 .steps li:before{content:counter(steps);position:absolute;left:5px;background:#c8102e;color:#fff;border-radius:50%;width:36px;text-align:center;font-weight:bold}
 .flow svg{width:100%;height:auto;max-height:1250px}
 table{border-collapse:collapse;width:100%;font-size:15px}
-td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;vertical-align:top}
+td,th{border:1px solid #cbd5e1;padding:10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
 th{background:#172333;color:#fff}
 blockquote{border-left:5px solid #c8102e;padding:10px 18px;background:#f8fafc;margin:10px 0}
 details{margin-top:22px}summary{cursor:pointer;font-weight:bold;font-size:21px}
 .phrase{font-size:21px;font-weight:bold}
 .pending{display:inline-block;background:#fff0c2;border:1px solid #c47c00;border-radius:6px;padding:0 6px;font-size:13px;font-weight:bold;color:#7a4b00}
 .caption{font-size:14px;color:#475569}
+.flow-hint{display:none;font-size:14px;color:#475569;margin:0 0 8px}
 /* Booking Details mock-up (invented example data; not a screenshot) */
 .mock{position:relative;border:1px solid #cbd5e1;border-radius:10px;background:#faf7f2;padding:18px;font-size:14px}
 .mock .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
 .mock .card h4{margin:0 0 8px;font-size:16px}
 .mock .row{display:flex;gap:10px;margin:3px 0}
-.mock .row span:first-child{min-width:150px;font-weight:bold;color:#64748b}
+.mock .row > span:first-child{min-width:180px;font-weight:bold;color:#64748b}
 .mock .warn{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:10px 12px;color:#78350f;margin-top:10px}
 .mock .btn{display:inline-block;margin-top:8px;background:#d97706;color:#fff;font-weight:bold;border-radius:8px;padding:7px 14px}
 .mock .audit{font-family:Consolas,monospace;font-size:12px;color:#475569;white-space:pre}
-.pin{position:absolute;background:#c8102e;color:#fff;border:3px solid #fff;border-radius:50%;width:30px;height:30px;line-height:24px;text-align:center;font-weight:bold;box-shadow:0 1px 5px #444}
-.p1{left:-6px;top:118px}.p2{left:-6px;top:196px}.p3{left:-6px;top:288px}
-@media(max-width:700px){.cues{grid-template-columns:1fr}main{padding:12px}h1{font-size:27px}.mock .row{display:block}.pin{display:none}}
+/* Numbered markers sit inline beside the field they point to, so they stay aligned at any width. */
+.pin{display:inline-block;flex:none;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:50%;width:24px;height:24px;line-height:20px;text-align:center;font-size:13px;font-weight:bold;box-shadow:0 1px 4px #444;margin-right:6px;vertical-align:middle}
+.training{display:inline-block;background:#172333;color:#fff;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+@media(max-width:700px){.cues{grid-template-columns:1fr}main{padding:12px}h1{font-size:27px}.mock .row{display:block}.mock .row > span:first-child{display:block}table{font-size:13px;table-layout:fixed}td,th{padding:6px;overflow-wrap:anywhere}.mock .audit{white-space:pre-wrap;overflow-wrap:anywhere}.flow{overflow-x:auto}.flow svg{min-width:540px}.flow-hint{display:block}}
 @media print{body{background:#fff;font-size:12pt}main{padding:0}section{break-inside:avoid}.flow svg{max-height:850px}}
 </style>
 </head>
@@ -55,19 +57,19 @@ details{margin-top:22px}summary{cursor:pointer;font-weight:bold;font-size:21px}
 <header>
 <div>ROAD AMERICA • INTERNAL STAFF TRAINING</div>
 <h1>Booking review: see it, decide, resolve</h1>
-<p>Quick visual guide for Kiandra and authorized reviewers • Procedure verified December 17, 2026</p>
+<p>Quick visual guide for the staff reviewer and authorized reviewers • Procedure verified December 17, 2026</p>
 </header>
 
 <div class="note access">
 <strong>Access status: employee approval is requested, not yet deployed and verified.</strong><br>
-Until Kiandra’s employee role can approve on the live site and that has been tested, an administrator releases the hold: Kiandra reviews the details and asks Amilcar or an authorized administrator to approve. After rollout, Kiandra is the primary reviewer for routine cases. Pricing exceptions and commitments outside established policy still go to Amilcar.
+Until the staff reviewer’s employee account can approve on the live site and that has been tested, an administrator releases the hold: the staff reviewer reviews the details and asks Amilcar or an authorized administrator to approve. After rollout, the staff reviewer is the primary reviewer for routine cases. Pricing exceptions and commitments outside established policy still go to Amilcar.
 </div>
 
 <section>
 <h2>Live now vs. pending deployment</h2>
 <table>
 <tr><th>Item</th><th>Live now</th><th>Pending deployment <span class="pending">PENDING</span></th></tr>
-<tr><td>Who can select <strong>Approve current details</strong></td><td>Administrators only</td><td>Administrators and employees (Kiandra)</td></tr>
+<tr><td>Who can select <strong>Approve current details</strong></td><td>Administrators only</td><td>Administrators and employees (the staff reviewer)</td></tr>
 <tr><td>Audit history (what changed, who approved)</td><td>Administrators only</td><td>Administrators and employees</td></tr>
 <tr><td>Bookings link on a phone or narrow window</td><td>Hidden; open https://roadamericatransport.com/admin/bookings directly</td><td>Shown in a link bar at the top of the admin console</td></tr>
 <tr><td>Staff review email</td><td>Says “route change” and to clear the hold in HubSpot/Central Dispatch (incorrect)</td><td>Subject “Booking details need review — [reference]”: every change with previous and new values, full special instructions, revision, and a direct link to the booking</td></tr>
@@ -86,23 +88,23 @@ Until Kiandra’s employee role can approve on the live site and that has been t
 <section>
 <h2>Find the right screen</h2>
 <p>Open <a href="https://roadamericatransport.com/admin/bookings" target="_blank" rel="noopener">Admin → Bookings</a>, enter the quote reference and select <strong>Search</strong>. This is not the Shipments &amp; Tracking status dropdown. Once the change is live, the link in the staff email opens the booking directly.</p>
-<div class="mock" role="img" aria-label="Mock-up of the Booking Details page with invented example data: special instructions, revision 4, the review warning, and the Approve current details button">
-<div class="card"><h4>Payment authorization</h4>No payment authorization yet.</div>
+<div class="mock" role="img" aria-label="Training example: mock-up of the Booking Details page with invented data showing special instructions, revision 4, the review warning, and the Approve current details button">
+<span class="training">Training example • invented data</span>
+<div class="card"><h4>Reference RA-000123 • Silver Cash Discount</h4>Silver paid to Road America: $61.24 • Payment authorization: none yet</div>
 <div class="card">
 <h4>Pickup &amp; delivery details</h4>
 <div class="row"><span>Pickup</span><span>100 Example Street, Orlando, FL 32801 • Contact: Pat Example</span></div>
 <div class="row"><span>Delivery</span><span>200 Example Road, Tampa, FL 33602 • Contact: Sam Example</span></div>
 <div class="row"><span>Vehicle available</span><span>2027-01-02</span></div>
-<div class="row"><span>Special instructions</span><span>Customer asks for delivery on one specific date and lists personal items to be left in the vehicle. (Example text.)</span></div>
-<div class="row"><span>Revision</span><span>4</span></div>
+<div class="row"><span><span class="pin">1</span>Special instructions</span><span>Customer asks for delivery on one specific date and lists personal items to be left in the vehicle. (Example text.)</span></div>
+<div class="row"><span><span class="pin">2</span>Revision</span><span>4</span></div>
 <div class="row"><span>Customer confirmation</span><span>Not required</span></div>
-<div class="warn">The pickup or delivery city/state/ZIP, availability date, or special instructions no longer match what was originally quoted or previously approved. This booking cannot proceed to payment authorization until this is resolved.<br><span class="btn">Approve current details</span></div>
+<div class="warn">The pickup or delivery city/state/ZIP, availability date, or special instructions no longer match what was originally quoted or previously approved. This booking cannot proceed to payment authorization until this is resolved.<br><span class="pin">3</span><span class="btn">Approve current details</span></div>
 </div>
 <div class="card"><h4>Audit history</h4><strong>review flagged</strong><div class="audit">{ "reason": "resubmission does not match quoted or approved terms", "revision": 2,
   "actor_type": "customer", "mismatched_fields": ["special_instructions"] }</div></div>
-<span class="pin p1">1</span><span class="pin p2">2</span><span class="pin p3">3</span>
 </div>
-<p class="caption">Mock-up with invented example data, not a screenshot of a real booking. The numbered markers match the steps below. Field names follow the live page; <code>mismatched_fields</code> appears in audit entries once the pending audit update is live.</p>
+<p class="caption"><strong>Training example.</strong> Mock-up with invented data (reference RA-000123, example amounts), not a screenshot of a real booking. The numbered markers match the steps below. Field names follow the live page; <code>mismatched_fields</code> appears in audit entries once the pending audit update is live.</p>
 <ol class="steps">
 <li><strong>Read all special instructions.</strong> A change here can cause review even when the cities match.</li>
 <li><strong>Check the revision.</strong> Review the latest booking, not just the email. Pause if the change affects pricing or needs a promise outside policy.</li>
@@ -112,7 +114,7 @@ Until Kiandra’s employee role can approve on the live site and that has been t
 </ol>
 </section>
 
-<section class="flow"><h2>Which path should I take?</h2><svg width="570pt" height="907pt"
+<section class="flow"><h2>Which path should I take?</h2><p class="flow-hint">Scroll sideways to see the whole chart.</p><svg width="570pt" height="907pt"
  viewBox="0.00 0.00 570.30 906.80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(14.4 892.4)">
 <title>flow</title>
@@ -332,7 +334,7 @@ Until Kiandra’s employee role can approve on the live site and that has been t
 <p>Use it when a customer cannot continue to payment authorization because the booking needs review, or staff receive a booking-review alert. Changes to special instructions can trigger review even when the cities are unchanged. Pickup or delivery city, state or ZIP changes and availability-date changes also trigger review.</p>
 <p>Until the pending update is live, the customer banner and staff alert describe a pickup/delivery location change even for an instructions-only change. Do not assume the customer changed the route because of that wording.</p>
 
-<h3>Kiandra: identify and review <span class="pending">APPROVAL PENDING</span></h3>
+<h3>Staff reviewer: identify and review <span class="pending">APPROVAL PENDING</span></h3>
 <ol>
 <li>Find the existing ticket by quote reference. Do not create a duplicate request or send a separate invoice to work around the hold.</li>
 <li>Review the customer’s message and the saved addresses, availability and special instructions. Record the quote number and what needs attention in the ticket.</li>
@@ -359,7 +361,7 @@ Until Kiandra’s employee role can approve on the live site and that has been t
 <p>Only <strong>Approve current details</strong> on the website releases the hold; HubSpot and Central Dispatch cannot clear it.</p>
 <p>Approval clears the review hold for the current details and lets the customer start payment authorization. It does not authorize or charge a card, set payment to Authorized, set Booking Confirmed, assign a carrier, or trigger dispatch. It does not confirm special requests with a carrier. A later change to reviewed details can trigger a new review.</p>
 
-<h3>Kiandra: follow up after verification</h3>
+<h3>Staff reviewer: follow up after verification</h3>
 <ol>
 <li>Verify the release and the customer-page check yourself if authorized, or read the authorized reviewer’s ticket note.</li>
 <li>During office hours, Monday to Friday, 9:00 a.m. to 4:30 p.m. Eastern, contact the customer with their existing booking link. If resolved after hours, resume the next business day.</li>
