@@ -15,17 +15,75 @@ import supabase from '../supabaseClient.js';
 // of that same rule, not a separate decision.
 // 'canceling' / 'cancel_uncertain' (booking_cancellations_setup.sql): a cancellation is
 // releasing this hold, or could not confirm the release yet — also not re-authorizable.
-const ACTIVE_AUTHORIZATION_STATUSES = ['authorized', 'capturing', 'captured', 'capture_uncertain', 'canceling', 'cancel_uncertain'];
+// 'amount_mismatch' (RA-01 Phase 2B, payment_authorizations_amount_mismatch_index.sql): Stripe
+// holds an authorization whose amount differs from what the booking now expects. The hold is live
+// until it expires or is released, so the booking must not take another one. It is never
+// capturable (capture claims only 'authorized').
+const ACTIVE_AUTHORIZATION_STATUSES = ['authorized', 'capturing', 'captured', 'capture_uncertain', 'canceling', 'cancel_uncertain', 'amount_mismatch'];
 
-export async function hasActiveAuthorization(referenceId) {
+/**
+ * The booking's active authorization row ({ id, status, stripe_payment_intent_id,
+ * stripe_checkout_session_id, status_reason }), or null. If more than one matched (only possible
+ * before the active-reference index covered every active status), one is returned rather than
+ * failing; the caller treats any result as "blocked".
+ */
+export async function getActiveAuthorization(referenceId) {
   const { data, error } = await supabase
     .from('payment_authorizations')
-    .select('id')
+    .select('id, status, stripe_payment_intent_id, stripe_checkout_session_id, status_reason')
     .eq('reference_id', referenceId)
     .in('status', ACTIVE_AUTHORIZATION_STATUSES)
+    .order('id', { ascending: false });
+  if (error) throw error;
+  const rows = data || [];
+  return rows.find((r) => r.status === 'amount_mismatch') || rows[0] || null;
+}
+
+export async function hasActiveAuthorization(referenceId) {
+  return !!(await getActiveAuthorization(referenceId));
+}
+
+/**
+ * A payment attempt inside an open Checkout Session failed (e.g. a card decline). Stripe returns
+ * the PaymentIntent to requires_payment_method "so that the payment can be retried", and the
+ * session stays open and payable, so the row stays 'pending' and keeps tracking it. Only a note
+ * of the latest failure is kept (Stripe's customer-facing message, e.g. "Your card was declined.";
+ * no card data). Guarded by status = 'pending', so a delayed or duplicate failure event can never
+ * touch a row that has since been authorized, captured, released or closed.
+ */
+export async function noteFailedPaymentAttempt(id, reason) {
+  const { data, error } = await supabase
+    .from('payment_authorizations')
+    .update({ status_reason: reason || null, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id')
     .maybeSingle();
   if (error) throw error;
   return !!data;
+}
+
+/**
+ * Id of this booking's most recent authorization attempt that is no longer
+ * 'pending', or null if there is none. Checkout calls this only after
+ * hasActiveAuthorization() returned false, so every such row has concluded
+ * (expired, canceled, failed, ...). Used as the attempt identifier in the
+ * checkout idempotency key (see buildCheckoutIdempotencyKey): it stays the
+ * same for every retry of one attempt, and changes once that attempt ends.
+ * 'pending' rows are excluded on purpose: the current attempt's own row is
+ * pending, and counting it would give a same-attempt retry a new key.
+ * Read-only; ids come from an identity column, so the latest is the highest.
+ * (A booking has only a handful of rows, so they are filtered here.)
+ */
+export async function getLatestConcludedAttemptId(referenceId) {
+  const { data, error } = await supabase
+    .from('payment_authorizations')
+    .select('id, status')
+    .eq('reference_id', referenceId)
+    .order('id', { ascending: false });
+  if (error) throw error;
+  const latest = (data || []).find((r) => r.status !== 'pending');
+  return latest?.id ?? null;
 }
 
 export async function recordPendingAuthorization({
@@ -51,6 +109,8 @@ export async function recordPendingAuthorization({
  * 'pending', and no-ops) and out-of-order delivery (if a cancellation was
  * somehow processed first, the row is 'canceled'/'failed', not 'pending',
  * so this also no-ops rather than resurrecting it back to 'authorized').
+ * A declined attempt earlier in the same session leaves the row 'pending'
+ * (see noteFailedPaymentAttempt), so a successful retry is recorded here.
  *
  * stripePaymentIntentId must be the ID the caller already independently
  * verified via stripe.paymentIntents.retrieve() (see stripeWebhookRouter.js)
@@ -60,8 +120,8 @@ export async function recordPendingAuthorization({
  *
  * captureBefore (RA-01): Stripe's actual capture deadline as an ISO
  * timestamp, or null when Stripe did not provide a valid one. It is written
- * only together with the pending -> authorized transition, so a duplicate
- * delivery (row no longer 'pending') can never overwrite a recorded
+ * only together with the transition to authorized, so a duplicate
+ * delivery (row already 'authorized') can never overwrite a recorded
  * deadline, and null is never written over anything (the column is simply
  * left out of the update). If the capture_before column does not exist yet
  * (backend deployed before payment_authorizations_capture_before.sql), the
@@ -73,6 +133,8 @@ export async function markAuthorized(stripeCheckoutSessionId, { stripePaymentInt
     stripe_payment_intent_id: stripePaymentIntentId,
     authorized_at: authorizedAt,
     expires_at_estimate: expiresAtEstimate,
+    // Clears a note left by an earlier declined attempt in this same session.
+    status_reason: null,
     updated_at: new Date().toISOString(),
   };
   const run = (update) => supabase
@@ -117,20 +179,69 @@ export function isMissingCaptureBeforeColumn(error) {
 /**
  * Marks a session's row as a confirmed amount mismatch — reached
  * requires_capture, but the authorized amount no longer matches what the
- * quote/package currently compute to. Never auto-resolved; status stays
- * here until a human investigates. Same WHERE-guard reasoning as
+ * quote/package currently compute to. Never captured and never released
+ * automatically: the row blocks further checkout (ACTIVE_AUTHORIZATION_
+ * STATUSES) until Stripe reports the hold ended (resolveAmountMismatchHold)
+ * or a cancellation releases it. Same WHERE-guard reasoning as
  * markAuthorized.
+ *
+ * stripePaymentIntentId (RA-01 Phase 2B) is the PaymentIntent the webhook
+ * verified; recording it is what lets the cancellation flow release this
+ * hold and the payment_intent.canceled webhook find this row (Stripe
+ * creates the PaymentIntent only when the customer pays, so the row had
+ * none before). captureBefore is Stripe's deadline (Phase 1 rules: written
+ * only when valid, with the same missing-column fallback as markAuthorized).
+ * authorized_at stays empty: a mismatched amount is never accepted terms.
  */
-export async function markAmountMismatch(stripeCheckoutSessionId, { detail }) {
+export async function markAmountMismatch(stripeCheckoutSessionId, { detail, stripePaymentIntentId = null, captureBefore = null }) {
+  const fields = {
+    status: 'amount_mismatch',
+    status_reason: detail,
+    updated_at: new Date().toISOString(),
+  };
+  if (stripePaymentIntentId) fields.stripe_payment_intent_id = stripePaymentIntentId;
+  const run = (update) => supabase
+    .from('payment_authorizations')
+    .update(update)
+    .eq('stripe_checkout_session_id', stripeCheckoutSessionId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+  let { data, error } = await run(captureBefore ? { ...fields, capture_before: captureBefore } : fields);
+  if (error && captureBefore && isMissingCaptureBeforeColumn(error)) {
+    console.warn('payment_authorizations.capture_before column is missing; recording the amount mismatch without its Stripe deadline. Run payment_authorizations_capture_before.sql.');
+    ({ data, error } = await run(fields));
+  }
+  if (error) throw error;
+  return !!data;
+}
+
+/**
+ * Stripe reports a mismatched hold has ended (expired on its own, or
+ * released). Moves the row out of 'amount_mismatch' so the booking can be
+ * authorized again, keeping the original mismatch detail and appending how
+ * the hold ended. Guarded by status = 'amount_mismatch', so a duplicate or
+ * late event, or a cancellation that already claimed the row, is a no-op.
+ */
+export async function resolveAmountMismatchHold(id, { status, stripeReason, source }) {
+  const { data: row, error: readErr } = await supabase
+    .from('payment_authorizations')
+    .select('status, status_reason')
+    .eq('id', id)
+    .maybeSingle();
+  if (readErr) throw readErr;
+  if (!row || row.status !== 'amount_mismatch') return false;
+  const at = new Date().toISOString();
   const { data, error } = await supabase
     .from('payment_authorizations')
     .update({
-      status: 'amount_mismatch',
-      status_reason: detail,
-      updated_at: new Date().toISOString(),
+      status,
+      status_reason: `${row.status_reason || 'Amount mismatch'} | Hold ended in Stripe (${stripeReason || 'no reason given'}; ${source}).`,
+      canceled_at: at,
+      updated_at: at,
     })
-    .eq('stripe_checkout_session_id', stripeCheckoutSessionId)
-    .eq('status', 'pending')
+    .eq('id', id)
+    .eq('status', 'amount_mismatch')
     .select('id')
     .maybeSingle();
   if (error) throw error;

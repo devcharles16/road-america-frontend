@@ -444,7 +444,7 @@ router.post('/hubspot-tracking-status', requireTrackingWebhookSecret, async (req
 
     let resolvedTicketId;
     try {
-      resolvedTicketId = await resolveTicketId(referenceId, ticketId);
+      resolvedTicketId = await resolveTicketId(referenceId, ticketId, 'Website Tracking Status sync');
     } catch (err) {
       console.error(`Could not resolve a HubSpot ticket for ${referenceId}:`, err);
       return res.status(502).json({ error: 'Could not resolve the HubSpot ticket for this reference.' });

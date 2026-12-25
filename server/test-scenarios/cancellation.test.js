@@ -781,3 +781,94 @@ describe('cancellation: request validation and contract', () => {
     assert.equal(res.body.result, 'cancellation_completed');
   });
 });
+
+// RA-01 Phase 2B: Stripe's explicit 'expired' cancellation reason (synthetic data only).
+describe('cancellation: Stripe "expired" reason (Phase 2B)', () => {
+  test('employee-initiated cancellation still releases the hold and records a cancellation, not an expiry', async () => {
+    seedQuote(); seedTicket(); const a = seedAuthorization();
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'hold_released');
+    assert.equal(row(a.id).status, 'canceled');
+    assert.equal(row(a.id).status_reason, 'Hold released: booking canceled (HubSpot Cancellation Request).');
+    assert.equal(pis.get('pi_1').cancellation_reason, 'requested_by_customer');
+    assert.deepEqual(stripeActions(), [['cancel', 'pi_1', `cancel_${a.id}`]]);
+  });
+
+  test('hold that expired with reason "expired" (webhook missed): verified as expired, nothing released', async () => {
+    seedQuote(); seedTicket();
+    const a = seedAuthorization({ status: 'authorized', piStatus: 'canceled' });
+    pis.get('pi_1').cancellation_reason = 'expired';
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'hold_expired', 'previously reported as already_released');
+    assert.equal(res.body.result, 'cancellation_completed');
+    assert.equal(row(a.id).status, 'expired', 'previously recorded as canceled');
+    assert.match(row(a.id).status_reason, /\(expired\)/, "Stripe's reason quoted");
+    assert.equal(stripeActions().length, 0, 'no release attempted');
+  });
+
+  test('historical row recorded as canceled with reason "expired": reported as an expiry, row left unchanged', async () => {
+    seedQuote(); seedTicket({ customer_card_hold_status: 'Not Authorized' });
+    const a = seedAuthorization({ status: 'canceled', piStatus: 'canceled', extra: { status_reason: 'expired' } });
+    pis.get('pi_1').cancellation_reason = 'expired';
+    const before = structuredClone(row(a.id));
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'hold_expired');
+    assert.equal(res.body.result, 'cancellation_completed');
+    assert.deepEqual(row(a.id), before, 'historical record not modified');
+    assert.equal(stripeActions().length, 0);
+  });
+
+  test('existing "automatic" expiry is still reported as hold_expired', async () => {
+    seedQuote(); seedTicket();
+    const a = seedAuthorization({ status: 'authorized', piStatus: 'canceled' });
+    pis.get('pi_1').cancellation_reason = 'automatic';
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'hold_expired');
+    assert.equal(row(a.id).status, 'expired');
+  });
+
+  test('declined checkout still open at cancellation: the payable session is closed, not left behind', async () => {
+    // A decline returns the PaymentIntent to requires_payment_method and leaves the session open.
+    seedQuote(); seedTicket({ customer_card_hold_status: 'Not Authorized' });
+    db.booking_details[0].status = 'ready_for_payment';
+    pis.set('pi_d', { id: 'pi_d', status: 'requires_payment_method', amount: 185000, metadata: { reference_id: REF }, last_payment_error: { code: 'card_declined', message: 'Your card was declined.' } });
+    const a = seedAuthorization({ pi: null, status: 'pending', authorizedAt: null, extra: { stripe_payment_intent_id: 'pi_d' } });
+    sessions.set(a.stripe_checkout_session_id, { id: a.stripe_checkout_session_id, status: 'open', payment_intent: 'pi_d' });
+    assert.equal((await deliverWebhook('payment_intent.payment_failed', { ...pis.get('pi_d') })).status, 200);
+    assert.equal(row(a.id).status, 'pending', 'decline does not end tracking (previously "failed", which this flow skipped)');
+
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'checkout_closed');
+    assert.equal(res.body.result, 'cancellation_completed');
+    assert.equal(sessions.get(a.stripe_checkout_session_id).status, 'expired', 'no payable session remains');
+    assert.equal(row(a.id).status, 'failed');
+  });
+
+  test('amount_mismatch hold (with its PaymentIntent recorded): cancellation releases it once', async () => {
+    seedQuote(); seedTicket({ customer_card_hold_status: 'Not Authorized' });
+    db.booking_details[0].status = 'ready_for_payment';
+    const a = seedAuthorization({ pi: 'pi_m', status: 'amount_mismatch', authorizedAt: null, amountCents: 5181, extra: { status_reason: 'PaymentIntent amount 5181 does not match currently expected 6000' } });
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'hold_released');
+    assert.equal(res.body.result, 'cancellation_completed');
+    assert.equal(row(a.id).status, 'canceled');
+    assert.equal(pis.get('pi_m').status, 'canceled');
+    assert.equal(pis.get('pi_m').cancellation_reason, 'requested_by_customer');
+    assert.deepEqual(stripeActions(), [['cancel', 'pi_m', `cancel_${a.id}`]]);
+    // Stripe's resulting event changes nothing further.
+    assert.equal((await deliverWebhook('payment_intent.canceled', pis.get('pi_m'))).status, 200);
+    assert.equal(row(a.id).status, 'canceled');
+    const again = await requestCancellation();
+    assert.equal(again.body.paymentResult, 'hold_released', 'stored result reused');
+    assert.equal(stripeActions().length, 1, 'never released twice');
+  });
+
+  test('a hold released earlier by request is still "already released", not an expiry', async () => {
+    seedQuote(); seedTicket();
+    const a = seedAuthorization({ status: 'authorized', piStatus: 'canceled' });
+    pis.get('pi_1').cancellation_reason = 'requested_by_customer';
+    const res = await requestCancellation();
+    assert.equal(res.body.paymentResult, 'already_released');
+    assert.equal(row(a.id).status, 'canceled');
+  });
+});
