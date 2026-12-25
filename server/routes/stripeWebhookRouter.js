@@ -17,6 +17,8 @@ import {
   getAuthorizationByPaymentIntent,
   getAuthorizationBySession,
   applyTerminalStatus,
+  noteFailedPaymentAttempt,
+  resolveAmountMismatchHold,
 } from '../utils/paymentAuthorizations.js';
 import {
   lockBookingDetailsForAuthorizedPayment,
@@ -24,6 +26,7 @@ import {
 } from '../utils/bookingDetails.js';
 import { syncCardHoldStatusToHubspot } from '../utils/hubspotTickets.js';
 import { readCaptureBefore } from '../utils/captureDeadline.js';
+import { isExpiryCancellationReason } from '../utils/authorizationExpiry.js';
 import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 import {
   getCancellationRequest,
@@ -136,8 +139,14 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
           console.error(
             `Amount mismatch for ${referenceId}: PaymentIntent authorized ${paymentIntent.amount}, current package/quote computes ${expectedCents}. Flagging for manual review, not recording as authorized.`
           );
+          // The hold is live in Stripe: record its PaymentIntent and deadline so the row blocks
+          // further checkout, a cancellation can release it, and its expiry can be recognised.
+          // Never captured or released automatically.
+          const { captureBefore: mismatchDeadline } = readCaptureBefore(paymentIntent, { nowMs: Date.now() });
           await markAmountMismatch(session.id, {
             detail: `PaymentIntent amount ${paymentIntent.amount} does not match currently expected ${expectedCents}`,
+            stripePaymentIntentId: paymentIntentId,
+            captureBefore: mismatchDeadline,
           });
           break;
         }
@@ -187,10 +196,17 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
           console.warn(`Stripe capture deadline not recorded for ${referenceId} (${captureBeforeReason}); authorization recorded without it.`);
         }
         if (!applied) {
-          // Either a duplicate delivery of this same event, or a row that
-          // was no longer 'pending' for some other reason — both are safe
-          // no-ops, not an error.
-          console.log(`checkout.session.completed for ${session.id} did not change any row (already applied, or no matching pending row).`);
+          // Usually a duplicate delivery of this same event (row already
+          // authorized or beyond), or a cancellation that already claimed the
+          // row and releases this hold itself. A missing or 'failed' row
+          // means Stripe holds money this table does not track: never altered
+          // automatically here, but reported plainly so staff can act.
+          const current = await getAuthorizationBySession(session.id);
+          if (current && current.status !== 'failed') {
+            console.log(`checkout.session.completed for ${session.id} did not change any row (already ${current.status}).`);
+          } else {
+            console.error(`Untracked Stripe hold: session ${session.id} for ${referenceId} completed with PaymentIntent ${paymentIntentId} in requires_capture, but its payment record is ${current ? `"${current.status}"` : 'missing'}. Not recorded or released automatically; staff review required.`);
+          }
           break;
         }
 
@@ -251,27 +267,27 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       }
 
       // The customer's card was declined, or another failure occurred
-      // during the Checkout page itself (before the session completed).
-      // The row stays retryable — this never blocks a new
-      // create-checkout-session-by-token call, since hasActiveAuthorization
-      // only ever checks for status = 'authorized'.
+      // during the Checkout page itself. This does NOT end the attempt:
+      // Stripe returns the PaymentIntent to requires_payment_method "so that
+      // the payment can be retried", and the Checkout Session stays open and
+      // payable until it completes or expires. So the row stays 'pending' and
+      // keeps tracking that session (a retry in it is then recorded normally,
+      // a cancellation still closes it, and no second session can be opened
+      // for the booking while it is payable). Only checkout.session.expired
+      // (or a canceled PaymentIntent) ends a pending attempt.
       case 'payment_intent.payment_failed': {
         const paymentIntent = event.data.object;
         const existing = await getAuthorizationByPaymentIntent(paymentIntent.id);
         if (!existing) {
-          console.error('payment_intent.payment_failed for unknown PaymentIntent', paymentIntent.id);
+          // Usual for a first decline: the row is keyed by Checkout Session and
+          // gets its PaymentIntent id only when the session completes. Nothing
+          // to change either way.
+          console.log(`payment_intent.payment_failed for ${paymentIntent.id}: no row keyed by this PaymentIntent; the open Checkout Session stays tracked.`);
           break;
         }
-        if (existing.status !== 'pending') {
-          // Already resolved by another event (e.g. a concurrent
-          // cancellation) — leave it as-is rather than overwrite.
-          break;
-        }
-        await applyTerminalStatus(existing.id, 'pending', {
-          status: 'failed',
-          reason: paymentIntent.last_payment_error?.message || 'Payment attempt failed',
-          at: new Date().toISOString(),
-        });
+        // Guarded on 'pending': a delayed or duplicate failure event never
+        // touches an authorized, captured, released or closed row.
+        await noteFailedPaymentAttempt(existing.id, paymentIntent.last_payment_error?.message || 'Payment attempt failed');
         break;
       }
 
@@ -298,8 +314,9 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       // this event, not by cancellation_reason alone:
       //   - was 'authorized' (really did reach requires_capture, Stripe
       //     now reports it canceled) -> a real authorization was lost.
-      //     'expired' if Stripe's automatic 7-day expiry, 'canceled' if
-      //     an explicit cancellation.
+      //     'expired' if Stripe let it lapse (reason 'automatic' or
+      //     'expired', see authorizationExpiry.js), 'canceled' if it was
+      //     released. Stripe's own reason is stored unchanged either way.
       //   - was 'pending' (never reached requires_capture at all) -> this
       //     was never a real authorization in the first place; 'failed',
       //     not 'expired', so it doesn't read as "a hold was lost" when
@@ -315,7 +332,7 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
         const reason = paymentIntent.cancellation_reason || null;
         if (existing.status === 'authorized') {
           const applied = await applyTerminalStatus(existing.id, 'authorized', {
-            status: reason === 'automatic' ? 'expired' : 'canceled',
+            status: isExpiryCancellationReason(reason) ? 'expired' : 'canceled',
             reason,
             at: new Date().toISOString(),
           });
@@ -347,6 +364,15 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
           // again and show "Not Authorized" in HubSpot (no-op if already done or if
           // another authorization is active).
           await releaseBookingAfterAuthorizationLoss(paymentIntent.metadata?.reference_id);
+        } else if (existing.status === 'amount_mismatch') {
+          // A mismatched hold ended (expired, or released outside the cancellation flow). The
+          // booking may be authorized again; the mismatch detail is kept. The booking was never
+          // locked and HubSpot never showed it as Authorized, so nothing else changes.
+          await resolveAmountMismatchHold(existing.id, {
+            status: isExpiryCancellationReason(reason) ? 'expired' : 'canceled',
+            stripeReason: reason,
+            source: 'payment_intent.canceled',
+          });
         } else if (existing.status === 'pending') {
           await applyTerminalStatus(existing.id, 'pending', {
             status: 'failed',

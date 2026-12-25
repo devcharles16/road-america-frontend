@@ -5,10 +5,11 @@ import supabase from '../supabaseClient.js';
 import { verifyBookingToken } from '../utils/bookingLinks.js';
 import { syncSelectedPackageToHubspot, syncBookingDetailsToHubspot } from '../utils/hubspotTickets.js';
 import { getStripeClient } from '../utils/stripeClient.js';
-import { hasActiveAuthorization, recordPendingAuthorization } from '../utils/paymentAuthorizations.js';
+import { hasActiveAuthorization, recordPendingAuthorization, getLatestConcludedAttemptId } from '../utils/paymentAuthorizations.js';
 import { getCancellationRequest } from '../utils/bookingCancellations.js';
-import { buildCheckoutIdempotencyKey } from '../utils/packagePricing.js';
+import { buildCheckoutIdempotencyKey, isCheckoutIdempotencyConflict } from '../utils/packagePricing.js';
 import { resolveAuthorizationTerms } from '../utils/bookingTerms.js';
+import { checkoutBlockedByAmountMismatch, AMOUNT_MISMATCH_CHECKOUT_MESSAGE } from '../utils/amountMismatchHold.js';
 import { validateBookingDetails, upsertBookingDetails, confirmBookingRevision } from '../utils/bookingDetails.js';
 import { sendRouteChangeReviewAlert } from '../notifications/adminAlerts.js';
 import { describeReviewChanges, PREVIOUS_REVISION_COLUMNS } from '../utils/bookingReviewChanges.js';
@@ -456,6 +457,15 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
     }
     const referenceId = result.referenceId;
 
+    // An unresolved amount mismatch means Stripe still (or possibly still)
+    // holds an authorization this booking does not accept: never offer
+    // another. Checked first, so that if Stripe confirms the hold has ended
+    // (the row is then resolved), every eligibility check below runs on
+    // current data. Reads Stripe only; never captures or releases.
+    if (await checkoutBlockedByAmountMismatch(getStripeClient, referenceId)) {
+      return res.status(409).json({ error: AMOUNT_MISMATCH_CHECKOUT_MESSAGE });
+    }
+
     const quote = await getQuote(referenceId);
     if (!quote) return res.status(404).json({ error: 'We could not find that quote.' });
     if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
@@ -516,10 +526,14 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
 
     // See buildCheckoutIdempotencyKey for why this is deterministic rather
     // than random. Stripe retains idempotency keys for 24h, matching this
-    // Checkout Session's own expiry window, so a later genuine retry (old
-    // session expired) correctly creates a fresh one.
-    const idempotencyKey = buildCheckoutIdempotencyKey({ referenceId, pkg, amountCents });
-    const session = await stripe.checkout.sessions.create({
+    // Checkout Session's own expiry window. The key also names the attempt
+    // (the latest concluded authorization row), so a renewal after an
+    // expired or released hold never gets the earlier, finished session back.
+    const priorAttemptId = await getLatestConcludedAttemptId(referenceId);
+    const idempotencyKey = buildCheckoutIdempotencyKey({ referenceId, pkg, amountCents, priorAttemptId });
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
       mode: 'payment',
       // payment_method_types is no longer accepted on Checkout Session
       // creation for this account — Stripe rejects it with a 400
@@ -548,6 +562,16 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
       success_url: `${baseUrl}/book/${pkg}?token=${encodeURIComponent(rawToken)}&payment=success`,
       cancel_url: `${baseUrl}/book/${pkg}?token=${encodeURIComponent(rawToken)}&payment=canceled`,
     }, { idempotencyKey });
+    } catch (createErr) {
+      // Same attempt, but Stripe refused to replay it: the key is still in
+      // use by a concurrent request, or this retry differs from the first
+      // request (e.g. a newer booking link, which changes the return URLs).
+      // Nothing new was created; the attempt already open stays the only one.
+      if (isCheckoutIdempotencyConflict(createErr)) {
+        return res.status(409).json({ error: 'A payment attempt for this booking is already in progress. Please wait a moment and try again.' });
+      }
+      throw createErr;
+    }
 
     try {
       await recordPendingAuthorization({

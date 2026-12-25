@@ -22,6 +22,27 @@ export function computeAuthorizationAmountCents(quote, pkg) {
 // Checkout Session instead of creating a second one, while a legitimate
 // price change (amountCents differs) naturally busts the cache instead of
 // returning a stale response for a request that's actually different.
-export function buildCheckoutIdempotencyKey({ referenceId, pkg, amountCents }) {
-  return `checkout_${referenceId}_${pkg}_${amountCents}`;
+//
+// priorAttemptId (RA-01 Phase 2B) identifies WHICH authorization attempt
+// this is: the id of the booking's most recent payment_authorizations row
+// that is no longer 'pending' (getLatestConcludedAttemptId), or null for the
+// first attempt. Retries of one attempt see the same value, so they keep
+// reusing one key and one Checkout Session. Once that attempt concludes
+// (authorized and later expired or released, checkout expired, failed),
+// the next attempt sees a newer id and gets a new key, so Stripe never
+// replays the earlier, finished Checkout Session for a renewal. Ids are
+// never reused, so a key can never come back.
+export function buildCheckoutIdempotencyKey({ referenceId, pkg, amountCents, priorAttemptId = null }) {
+  return `checkout_${referenceId}_${pkg}_${amountCents}_after_${priorAttemptId ?? 'none'}`;
+}
+
+// Stripe refused an idempotent request instead of replaying it: the key was
+// reused with different parameters (stripe-node StripeIdempotencyError,
+// raw type 'idempotency_error'), or another request with the same key is
+// still in flight (code 'idempotency_key_in_use'). Either way no new
+// Checkout Session was created.
+export function isCheckoutIdempotencyConflict(err) {
+  return err?.type === 'StripeIdempotencyError'
+    || err?.rawType === 'idempotency_error'
+    || err?.code === 'idempotency_key_in_use';
 }

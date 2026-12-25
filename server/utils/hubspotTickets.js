@@ -65,8 +65,12 @@ async function fetchWithTimeout(url, options) {
  * Finds the single ticket whose `quote_number` property matches the given
  * reference. Returns the ticket id, or null if zero or more than one ticket
  * matched — callers must treat null as "do not write," not as "pick one."
+ *
+ * `operation` names what the caller was about to do (e.g. "Customer Card
+ * Hold Status sync"), so a skipped lookup is logged against the right
+ * property. Only the reference and the match count are logged.
  */
-async function findTicketIdByQuoteNumber(referenceId) {
+async function findTicketIdByQuoteNumber(referenceId, operation = 'HubSpot ticket update') {
   const res = await fetchWithTimeout(`${HUBSPOT_API_BASE}/crm/v3/objects/tickets/search`, {
     method: 'POST',
     headers: {
@@ -93,7 +97,7 @@ async function findTicketIdByQuoteNumber(referenceId) {
 
   if (results.length !== 1) {
     console.error(
-      `HubSpot ticket lookup for ${referenceId} returned ${results.length} tickets; expected exactly 1. Skipping Selected Package sync.`
+      `HubSpot ticket lookup for ${referenceId} returned ${results.length} tickets; expected exactly 1. Skipping ${operation}.`
     );
     return null;
   }
@@ -194,7 +198,7 @@ async function getTicketQuoteNumber(ticketId) {
  * search-by-quote_number lookup rather than ever writing to an
  * unverified ticket.
  */
-export async function resolveTicketId(referenceId, suppliedTicketId) {
+export async function resolveTicketId(referenceId, suppliedTicketId, operation = 'HubSpot ticket update') {
   if (suppliedTicketId) {
     const quoteNumber = await getTicketQuoteNumber(suppliedTicketId);
     if (quoteNumber && String(quoteNumber).trim().toUpperCase() === String(referenceId).trim().toUpperCase()) {
@@ -204,7 +208,7 @@ export async function resolveTicketId(referenceId, suppliedTicketId) {
       `Supplied ticketId ${suppliedTicketId} does not match reference ${referenceId} (ticket's quote_number: ${quoteNumber ?? 'unavailable'}); falling back to search-by-quote_number.`
     );
   }
-  return await findTicketIdByQuoteNumber(referenceId);
+  return await findTicketIdByQuoteNumber(referenceId, operation);
 }
 
 // Cached for the life of the process — the option's internal value for a
@@ -359,7 +363,7 @@ async function patchPropertiesSafely(ticketId, referenceId, properties) {
  */
 export async function syncBookingDetailsToHubspot(referenceId, fields) {
   try {
-    const ticketId = await findTicketIdByQuoteNumber(referenceId);
+    const ticketId = await findTicketIdByQuoteNumber(referenceId, 'Booking Details sync');
     if (!ticketId) return;
 
     const properties = {
@@ -402,7 +406,7 @@ export async function syncBookingDetailsToHubspot(referenceId, fields) {
  */
 export async function syncCardHoldStatusToHubspot(referenceId, status) {
   try {
-    const ticketId = await findTicketIdByQuoteNumber(referenceId);
+    const ticketId = await findTicketIdByQuoteNumber(referenceId, 'Customer Card Hold Status sync');
     if (!ticketId) return;
     await patchPropertiesSafely(ticketId, referenceId, { [CUSTOMER_CARD_HOLD_STATUS_PROPERTY]: status });
   } catch (err) {
@@ -421,7 +425,7 @@ export async function syncCardHoldStatusToHubspot(referenceId, status) {
 export async function syncSelectedPackageToHubspot(referenceId, pkg) {
   const packageValue = pkg === 'gold' ? 'Gold' : 'Silver';
   try {
-    const ticketId = await findTicketIdByQuoteNumber(referenceId);
+    const ticketId = await findTicketIdByQuoteNumber(referenceId, 'Selected Package sync');
     if (!ticketId) return;
     await setSelectedPackage(ticketId, packageValue);
   } catch (err) {
@@ -569,7 +573,7 @@ export function getCancellationConfig(env = process.env) {
 
 /** Ticket id for a reference only when exactly one ticket has that Quote Number. */
 export async function findUniqueTicketIdForReference(referenceId) {
-  return findTicketIdByQuoteNumber(referenceId);
+  return findTicketIdByQuoteNumber(referenceId, 'cancellation ticket update');
 }
 
 /**
@@ -643,7 +647,7 @@ export async function writeCancellationOutcome(ticketId, referenceId, { cancella
 export async function finalizeCaptureOutcome(referenceId, { ticketId, result, amountCents, capturedAt, error } = {}) {
   let resolvedTicketId;
   try {
-    resolvedTicketId = await resolveTicketId(referenceId, ticketId);
+    resolvedTicketId = await resolveTicketId(referenceId, ticketId, 'Capture Status update');
   } catch (err) {
     console.error(`Could not resolve a HubSpot ticket for ${referenceId}; skipping HubSpot sync entirely:`, err);
     return;

@@ -19,6 +19,7 @@
 //   refund_review_required   the card was already charged; no automatic refund (review)
 import supabase from '../supabaseClient.js';
 import { isAmbiguousStripeError } from './stripeClient.js';
+import { isExpiryCancellationReason } from './authorizationExpiry.js';
 import {
   getAuthorizationsForCancellation,
   claimAuthorizationForRelease,
@@ -80,7 +81,7 @@ function settledPiOutcome(row, pi) {
     };
   }
   if (pi.status === 'canceled') {
-    return pi.cancellation_reason === 'automatic'
+    return isExpiryCancellationReason(pi.cancellation_reason)
       ? { outcome: 'hold_expired', authorizationId: row.id, detail: 'Stripe shows the hold expired automatically.' }
       : { outcome: 'already_released', authorizationId: row.id, detail: `Stripe shows the hold was released (${pi.cancellation_reason || 'canceled'}).` };
   }
@@ -125,7 +126,7 @@ async function releaseClaimedPaymentIntent(stripe, row, piId) {
   }
 
   if (pi.status === 'canceled') {
-    const expired = pi.cancellation_reason === 'automatic';
+    const expired = isExpiryCancellationReason(pi.cancellation_reason);
     const releasedNow = pi.cancellation_reason === 'requested_by_customer' && first.pi.status !== 'canceled';
     await finishRelease(row.id, {
       status: neverAuthorized ? 'failed' : expired ? 'expired' : 'canceled',
