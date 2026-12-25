@@ -57,23 +57,61 @@ export async function recordPendingAuthorization({
  * — persisted here so the row reflects the actual confirmed PaymentIntent,
  * not whatever (possibly absent) value was captured at session-creation
  * time.
+ *
+ * captureBefore (RA-01): Stripe's actual capture deadline as an ISO
+ * timestamp, or null when Stripe did not provide a valid one. It is written
+ * only together with the pending -> authorized transition, so a duplicate
+ * delivery (row no longer 'pending') can never overwrite a recorded
+ * deadline, and null is never written over anything (the column is simply
+ * left out of the update). If the capture_before column does not exist yet
+ * (backend deployed before payment_authorizations_capture_before.sql), the
+ * authorization is still recorded, without the deadline.
  */
-export async function markAuthorized(stripeCheckoutSessionId, { stripePaymentIntentId, authorizedAt, expiresAtEstimate }) {
-  const { data, error } = await supabase
+export async function markAuthorized(stripeCheckoutSessionId, { stripePaymentIntentId, authorizedAt, expiresAtEstimate, captureBefore = null }) {
+  const fields = {
+    status: 'authorized',
+    stripe_payment_intent_id: stripePaymentIntentId,
+    authorized_at: authorizedAt,
+    expires_at_estimate: expiresAtEstimate,
+    updated_at: new Date().toISOString(),
+  };
+  const run = (update) => supabase
     .from('payment_authorizations')
-    .update({
-      status: 'authorized',
-      stripe_payment_intent_id: stripePaymentIntentId,
-      authorized_at: authorizedAt,
-      expires_at_estimate: expiresAtEstimate,
-      updated_at: new Date().toISOString(),
-    })
+    .update(update)
     .eq('stripe_checkout_session_id', stripeCheckoutSessionId)
     .eq('status', 'pending')
     .select('id')
     .maybeSingle();
+
+  let { data, error } = await run(captureBefore ? { ...fields, capture_before: captureBefore } : fields);
+  if (error && captureBefore && isMissingCaptureBeforeColumn(error)) {
+    // The UPDATE failed as a whole, so nothing was written; retry without the new column.
+    console.warn('payment_authorizations.capture_before column is missing; recording the authorization without its Stripe deadline. Run payment_authorizations_capture_before.sql.');
+    ({ data, error } = await run(fields));
+  }
   if (error) throw error;
   return !!data;
+}
+
+// True only when the PRIMARY error message says capture_before itself is the missing column:
+//   PGRST204 (PostgREST): Could not find the 'capture_before' column of 'payment_authorizations' in the schema cache
+//   42703 (Postgres):     column "capture_before" of relation "payment_authorizations" does not exist
+//                         column "capture_before" does not exist
+// The column name must appear exactly, inside its quotes, in the position that names the missing
+// column, so another missing column (e.g. capture_before_backup) never matches. details and hint
+// are ignored: PostgREST's hint can suggest capture_before for a DIFFERENT missing column.
+// When the message names a table, it must be payment_authorizations (a capture_before column
+// missing from any other table is not this fallback's concern); Postgres's form without a
+// relation is accepted, since this update only ever targets payment_authorizations.
+// Anything else is not retried; the caller throws it as before.
+const MISSING_CAPTURE_BEFORE = {
+  PGRST204: /^Could not find the 'capture_before' column of 'payment_authorizations' in the schema cache$/,
+  42703: /^column "capture_before"(?: of relation "payment_authorizations")? does not exist$/,
+};
+export function isMissingCaptureBeforeColumn(error) {
+  const code = String(error?.code ?? '');
+  if (!Object.hasOwn(MISSING_CAPTURE_BEFORE, code) || typeof error.message !== 'string') return false;
+  return MISSING_CAPTURE_BEFORE[code].test(error.message.trim());
 }
 
 /**

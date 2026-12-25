@@ -23,6 +23,7 @@ import {
   unlockBookingDetailsAfterAuthorizationLoss,
 } from '../utils/bookingDetails.js';
 import { syncCardHoldStatusToHubspot } from '../utils/hubspotTickets.js';
+import { readCaptureBefore } from '../utils/captureDeadline.js';
 import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 import {
   getCancellationRequest,
@@ -109,8 +110,10 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
         // Never trust the session object alone as proof of authorization —
         // retrieve the PaymentIntent directly from Stripe and confirm its
         // actual current status before recording anything as authorized.
+        // latest_charge is expanded in this same request (no extra Stripe
+        // call) so Stripe's actual capture deadline can be recorded below.
         const stripe = getStripeClient();
-        const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+        const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] });
 
         if (paymentIntent.status !== 'requires_capture') {
           console.error(
@@ -170,11 +173,19 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
 
         const authorizedAt = new Date();
         const expiresAtEstimate = new Date(authorizedAt.getTime() + SEVEN_DAYS_MS);
+        // Stripe's actual deadline, or null (never the estimate). A missing
+        // or unusable value never blocks recording the authorization.
+        const { captureBefore, reason: captureBeforeReason } = readCaptureBefore(paymentIntent, { nowMs: authorizedAt.getTime() });
         const applied = await markAuthorized(session.id, {
           stripePaymentIntentId: paymentIntentId,
           authorizedAt: authorizedAt.toISOString(),
           expiresAtEstimate: expiresAtEstimate.toISOString(),
+          captureBefore,
         });
+        if (applied && !captureBefore) {
+          // Reason code only; no charge or card data is logged.
+          console.warn(`Stripe capture deadline not recorded for ${referenceId} (${captureBeforeReason}); authorization recorded without it.`);
+        }
         if (!applied) {
           // Either a duplicate delivery of this same event, or a row that
           // was no longer 'pending' for some other reason — both are safe
