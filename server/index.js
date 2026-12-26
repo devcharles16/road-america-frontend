@@ -19,6 +19,7 @@ import staffSopRouter from "./routes/staffSopRouter.js";
 import { trustProxyHops, requestDiagnostics, diagnosticsEnabled } from "./utils/clientIp.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { createSecurityMonitor } from "./security/securityMonitor.js";
+import { createAuthorizationReconciler } from "./payments/authorizationReconciler.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
@@ -189,4 +190,7 @@ app.listen(PORT, () => {
   // Hourly read-only security check with private email alerts (see
   // server/security/securityMonitor.js). GitHub "Scheduled checks" is the backup.
   createSecurityMonitor().start();
+  // Hourly Stripe/Supabase/HubSpot authorization reconciliation (separate module; off unless
+  // AUTHORIZATION_RECONCILIATION_MODE is observe or active). See payments/authorizationReconciler.js.
+  createAuthorizationReconciler().start();
 });

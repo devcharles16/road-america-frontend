@@ -414,6 +414,88 @@ export async function syncCardHoldStatusToHubspot(referenceId, status) {
   }
 }
 
+/** Quote Number as compared in HubSpot batch searches: trimmed, lowercase. */
+export function normalizeQuoteNumberForSearch(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+/**
+ * Authorization reconciliation (RA-01 Phase 2C): reads Customer Card Hold
+ * Status for many references in as few searches as possible. Returns a Map
+ * from each requested reference (in its original form) to the list of
+ * tickets whose Quote Number matches it ({ ticketId, cardHoldStatus }); a
+ * reference with no ticket maps to an empty list, so the caller can apply
+ * the exactly-one-ticket rule. A reference maps to null when it is
+ * ambiguous: another requested reference differs from it only in case or
+ * surrounding spaces. The caller must then change nothing for it.
+ * Throws on any HubSpot failure: the caller must then change nothing.
+ *
+ * Matching ignores case (and surrounding spaces): HubSpot's CRM search
+ * requires lowercase values for IN on string properties, and a ticket whose
+ * Quote Number differs only in capitalization is still that booking's
+ * ticket, so it counts toward the exactly-one-ticket rule. Each ticket is
+ * counted once even if it appears on more than one result page. Only the
+ * outgoing search values are lowercased; references are returned, logged
+ * and stored exactly as given.
+ */
+export async function getCardHoldStatusesForQuoteNumbers(referenceIds) {
+  const wanted = [...new Set(referenceIds)];
+  const byReference = new Map(wanted.map((ref) => [ref, []]));
+  // normalized -> original reference; a normalized value claimed twice is ambiguous.
+  const byNormalized = new Map();
+  const ambiguous = new Set();
+  for (const ref of wanted) {
+    const key = normalizeQuoteNumberForSearch(ref);
+    if (!key) { ambiguous.add(ref); continue; }
+    if (byNormalized.has(key)) { ambiguous.add(ref); ambiguous.add(byNormalized.get(key)); continue; }
+    byNormalized.set(key, ref);
+  }
+  for (const ref of ambiguous) byNormalized.delete(normalizeQuoteNumberForSearch(ref));
+
+  const keys = [...byNormalized.keys()];
+  const seen = new Map(keys.map((k) => [k, new Set()])); // ticket ids already counted per reference
+  const CHUNK = 50;
+  for (let i = 0; i < keys.length; i += CHUNK) {
+    const values = keys.slice(i, i + CHUNK);
+    let after;
+    do {
+      const res = await fetchWithTimeout(`${HUBSPOT_API_BASE}/crm/v3/objects/tickets/search`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filterGroups: [{ filters: [{ propertyName: QUOTE_NUMBER_PROPERTY, operator: 'IN', values }] }],
+          properties: [QUOTE_NUMBER_PROPERTY, CUSTOMER_CARD_HOLD_STATUS_PROPERTY],
+          limit: 100,
+          ...(after ? { after } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error(`HubSpot ticket search failed (HTTP ${res.status})`);
+      const data = await res.json();
+      for (const t of data?.results || []) {
+        const key = normalizeQuoteNumberForSearch(t?.properties?.[QUOTE_NUMBER_PROPERTY]);
+        const ref = byNormalized.get(key);
+        if (!ref || t?.id == null) continue;
+        const ticketId = String(t.id);
+        if (seen.get(key).has(ticketId)) continue;
+        seen.get(key).add(ticketId);
+        byReference.get(ref).push({ ticketId, cardHoldStatus: t.properties[CUSTOMER_CARD_HOLD_STATUS_PROPERTY] ?? null });
+      }
+      after = data?.paging?.next?.after;
+    } while (after);
+  }
+  for (const ref of ambiguous) byReference.set(ref, null);
+  return byReference;
+}
+
+/**
+ * Authorization reconciliation: writes Customer Card Hold Status to one
+ * already-identified ticket. Returns true when HubSpot accepted it. Never
+ * throws (see patchPropertiesSafely).
+ */
+export async function writeCardHoldStatusToTicket(ticketId, referenceId, status) {
+  return patchPropertiesSafely(ticketId, referenceId, { [CUSTOMER_CARD_HOLD_STATUS_PROPERTY]: status });
+}
+
 /**
  * Looks up the ticket for this quote reference and sets its Selected
  * Package property to "Gold" or "Silver". Never throws — a failure here
