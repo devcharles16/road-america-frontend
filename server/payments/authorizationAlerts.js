@@ -255,7 +255,8 @@ export function createAuthorizationAlerts({ env = process.env, now = () => Date.
     for (let i = 0; i < refs.length; i += 100) {
       const chunk = refs.slice(i, i + 100);
       const rows = await selectAll(() => supabase.from('payment_authorizations').select(ROW_COLUMNS).in('reference_id', chunk));
-      const canceled = new Set((await selectAll(() => supabase.from('booking_cancellations').select('id, reference_id').in('reference_id', chunk))).map((c) => c.reference_id));
+      // booking_cancellations has no id column: reference_id is its primary key (booking_cancellations_setup.sql).
+      const canceled = new Set((await selectAll(() => supabase.from('booking_cancellations').select('reference_id').in('reference_id', chunk), { orderBy: 'reference_id' })).map((c) => c.reference_id));
       for (const ref of chunk) {
         const list = rows.filter((r) => r.reference_id === ref).sort((a, b) => a.id - b.id);
         evidence.set(ref, { list, canceled: canceled.has(ref) });

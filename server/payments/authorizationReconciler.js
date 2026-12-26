@@ -159,11 +159,15 @@ function nextBatch(items, key, cursor, limit, nowMs) {
   return { batch, cursor: key(batch[batch.length - 1]) };
 }
 
-/** Every row of a query, page by page (ordered by id), until a page comes back empty. */
-export async function selectAll(build) {
+/**
+ * Every row of a query, page by page, until a page comes back empty. Pages are ordered by
+ * `orderBy`, which must be a unique column of the table (default `id`; e.g. `reference_id` for
+ * booking_cancellations, whose primary key it is) so that paging is deterministic.
+ */
+export async function selectAll(build, { orderBy = 'id' } = {}) {
   const out = [];
   for (let from = 0; ;) {
-    const { data, error } = await build().order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1);
+    const { data, error } = await build().order(orderBy, { ascending: true }).range(from, from + PAGE_SIZE - 1);
     if (error) throw error;
     if (!data || data.length === 0) return out;
     out.push(...data);

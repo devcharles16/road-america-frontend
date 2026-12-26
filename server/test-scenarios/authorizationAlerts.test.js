@@ -12,9 +12,30 @@ let nextId = 1;
 const writes = [];
 let failSelect = null; // (table, eqs) => true to fail this select
 let hideFromAuthorizedQuery = new Set(); // row ids left out of the "status = authorized" query only
+// Real column lists, from the repository SQL. A query naming any other column (in select, a filter
+// or the order) fails the way PostgREST does, e.g. "column booking_cancellations.id does not exist".
+//   payment_authorizations: payment_authorizations_setup.sql + _capture.sql + _capture_before.sql
+//   booking_cancellations:  booking_cancellations_setup.sql (primary key reference_id; no id column)
+const SCHEMA = {
+  payment_authorizations: ['id', 'reference_id', 'package', 'stripe_checkout_session_id', 'stripe_payment_intent_id', 'amount_cents', 'currency',
+    'livemode', 'status', 'status_reason', 'authorized_at', 'canceled_at', 'expires_at_estimate', 'created_at', 'updated_at',
+    'captured_amount_cents', 'captured_at', 'capture_before'],
+  booking_cancellations: ['reference_id', 'hubspot_ticket_id', 'requested_at', 'last_requested_at', 'request_count', 'payment_outcome', 'payment_detail',
+    'payment_authorization_id', 'payment_resolved_at', 'listing_outcome', 'cancellation_status', 'completed_at', 'hubspot_synced_at', 'last_error',
+    'created_at', 'updated_at'],
+};
+function unknownColumn(table, st) {
+  const known = SCHEMA[table];
+  if (!known) return null;
+  const used = [...(st.columns || []), ...st.filterColumns, ...(st.order ? [st.order[0]] : [])];
+  const bad = used.find((c) => c !== '*' && !known.includes(c));
+  return bad ? { code: '42703', message: `column ${table}.${bad} does not exist` } : null;
+}
 function from(table) {
-  const st = { op: null, filters: [], eqs: {}, payload: null, returning: false, single: false, order: null, range: null };
+  const st = { op: null, filters: [], filterColumns: [], columns: null, eqs: {}, payload: null, returning: false, single: false, order: null, range: null };
   const exec = async () => {
+    const schemaError = unknownColumn(table, st);
+    if (schemaError) return { data: null, error: schemaError };
     if (st.op === 'select' && failSelect?.(table, st.eqs)) return { data: null, error: { message: `simulated ${table} read failure` } };
     const rows = db[table];
     let matched = rows.filter((r) => st.filters.every((f) => f(r)));
@@ -33,12 +54,15 @@ function from(table) {
     return { data: st.single ? out[0] ?? null : out, error: null };
   };
   const b = {
-    select() { if (st.op === null) st.op = 'select'; else st.returning = true; return b; },
+    select(cols) {
+      if (st.op === null) { st.op = 'select'; st.columns = String(cols ?? '*').split(',').map((c) => c.trim()).filter(Boolean); } else st.returning = true;
+      return b;
+    },
     update(p) { st.op = 'update'; st.payload = p; return b; },
     insert(p) { st.op = 'insert'; st.payload = p; return b; },
-    eq(c, v) { st.eqs[c] = v; st.filters.push((r) => r[c] === v); return b; },
-    in(c, a) { st.filters.push((r) => a.includes(r[c])); return b; },
-    gte(c, v) { st.filters.push((r) => r[c] != null && r[c] >= v); return b; },
+    eq(c, v) { st.filterColumns.push(c); st.eqs[c] = v; st.filters.push((r) => r[c] === v); return b; },
+    in(c, a) { st.filterColumns.push(c); st.filters.push((r) => a.includes(r[c])); return b; },
+    gte(c, v) { st.filterColumns.push(c); st.filters.push((r) => r[c] != null && r[c] >= v); return b; },
     order(c, o) { st.order = [c, o?.ascending !== false]; return b; }, limit() { return b; },
     range(a, z) { st.range = [a, z]; return b; },
     maybeSingle() { st.single = true; return b; }, single() { st.single = true; return b; },
@@ -311,7 +335,7 @@ describe('expired authorizations needing renewal', () => {
 
   for (const [name, setup] of [
     ['a release by staff', () => row('RA-700021', { status: 'canceled', status_reason: 'requested_by_customer', updated_at: iso(clock - H) })],
-    ['a shipment cancellation', () => { row('RA-700021', { status: 'expired', updated_at: iso(clock - H) }); db.booking_cancellations.push({ id: 1, reference_id: 'RA-700021' }); }],
+    ['a shipment cancellation', () => { row('RA-700021', { status: 'expired', updated_at: iso(clock - H) }); db.booking_cancellations.push({ reference_id: 'RA-700021' }); }],
     ['a Checkout Session that expired unpaid', () => row('RA-700021', { status: 'failed', status_reason: 'Checkout session expired without completing payment', updated_at: iso(clock - H) })],
     ['a later attempt in progress', () => { row('RA-700021', { status: 'expired', updated_at: iso(clock - 5 * H) }); row('RA-700021', { status: 'pending', updated_at: iso(clock - H) }); }],
     ['an earlier capture', () => { row('RA-700021', { status: 'captured', updated_at: iso(clock - 9 * H) }); row('RA-700021', { status: 'expired', updated_at: iso(clock - H) }); }],
@@ -686,7 +710,7 @@ describe('correction 3: positive evidence for every resolution', () => {
       const a = alerts();
       const r = row('RA-700212', { status: 'expired', updated_at: iso(clock - H) });
       await a.processRun(summary());
-      if (evidence === 'cancellation') db.booking_cancellations.push({ id: 1, reference_id: 'RA-700212' });
+      if (evidence === 'cancellation') db.booking_cancellations.push({ reference_id: 'RA-700212' });
       else row('RA-700212', { status: 'captured', updated_at: iso(clock) });
       await a.processRun(summary());
       assert.ok(!a.open.has(`renewal:RA-700212:${r.id}`), evidence);
@@ -890,5 +914,55 @@ describe('Resend idempotency errors are never treated as delivered', () => {
     await a.processRun(summary());
     assert.equal(toOwner().length, 1, 'owner retried');
     assert.equal(toStaff().length, 1, 'staff not repeated');
+  });
+});
+
+// ---------- production hotfix: queries must use real columns ----------
+describe('hotfix: Phase 2D queries match the real schema', () => {
+  test('the test database rejects nonexistent columns and invalid ordering, as production does', async () => {
+    const sel = await from('booking_cancellations').select('id, reference_id').order('reference_id').range(0, 9);
+    assert.equal(sel.error?.message, 'column booking_cancellations.id does not exist', 'the exact production error');
+    const ord = await from('booking_cancellations').select('reference_id').order('id').range(0, 9);
+    assert.equal(ord.error?.message, 'column booking_cancellations.id does not exist', 'ordering by id is invalid too');
+    const filt = await from('payment_authorizations').select('id').eq('nonexistent', 1);
+    assert.match(filt.error?.message, /column payment_authorizations\.nonexistent does not exist/);
+    const ok = await from('booking_cancellations').select('reference_id').order('reference_id').range(0, 9);
+    assert.equal(ok.error, null);
+  });
+
+  test('reproduction: renewal detection runs against the real booking_cancellations columns', async () => {
+    row('RA-700300', { status: 'expired', stripe_payment_intent_id: 'pi_rn', updated_at: iso(clock - 2 * H), canceled_at: iso(clock - 2 * H) });
+    row('RA-700301', { status: 'expired', updated_at: iso(clock - 2 * H) });
+    db.booking_cancellations.push({ reference_id: 'RA-700301', cancellation_status: 'completed' });
+    await alerts().processRun(summary());
+    assert.ok(!logs.some((m) => m.includes('renewals check failed')), logs.join('\n'));
+    assert.ok(!logs.some((m) => m.includes('does not exist')));
+    assert.equal(toStaff().length, 1, 'renewal alert for the uncanceled booking only');
+    assert.match(toStaff()[0].html, /Expired authorization: renewal review needed[\s\S]*RA-700300/);
+    assert.doesNotMatch(toStaff()[0].html, /RA-700301/, 'the canceled booking is not a renewal');
+  });
+
+  test('cancellation lookups page by the primary key across more than one page of bookings', async () => {
+    for (let i = 0; i < 150; i++) {
+      const ref = `RA-72${String(i).padStart(4, '0')}`;
+      row(ref, { status: 'expired', updated_at: iso(clock - 2 * H) });
+      if (i % 2 === 1) db.booking_cancellations.push({ reference_id: ref });
+    }
+    const a = alerts();
+    await a.processRun(summary());
+    assert.ok(!logs.some((m) => m.includes('check failed')));
+    assert.equal([...a.open.keys()].filter((k) => k.startsWith('renewal:')).length, 75, 'only the 75 uncanceled bookings');
+  });
+
+  test('every Phase 2D check runs without schema errors (deadlines, renewals, untracked, reconciliation, re-checks)', async () => {
+    row('RA-700310', { capture_before: iso(clock + 20 * H) });
+    row('RA-700311', { status: 'expired', updated_at: iso(clock - H) });
+    db.payment_authorizations.push({ id: 990, reference_id: 'RA-700312', status: 'failed', livemode: true, stripe_checkout_session_id: 'cs_s', created_at: iso(clock - H), updated_at: iso(clock - H) });
+    sessions.set('cs_s', { id: 'cs_s', status: 'complete', payment_intent: 'pi_s', client_reference_id: 'RA-700312', livemode: true });
+    pis.set('pi_s', { id: 'pi_s', status: 'requires_capture', livemode: true, metadata: { reference_id: 'RA-700312' } });
+    const a = alerts();
+    await a.processRun(summary({ issues: [{ key: 'row:990:mismatch', message: 'mm' }], rowRefs: new Map([[990, 'RA-700312']]) }));
+    await a.processRun(summary());
+    assert.ok(!logs.some((m) => m.includes('check failed') || m.includes('does not exist')), logs.filter((m) => m.includes('failed')).join('\n'));
   });
 });
