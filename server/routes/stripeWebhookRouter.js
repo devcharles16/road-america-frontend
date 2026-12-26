@@ -28,6 +28,7 @@ import {
 import { syncCardHoldStatusToHubspot } from '../utils/hubspotTickets.js';
 import { readCaptureBefore } from '../utils/captureDeadline.js';
 import { isExpiryCancellationReason } from '../utils/authorizationExpiry.js';
+import { reportUntrackedHold } from '../payments/untrackedHoldReports.js';
 import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 import {
   getCancellationRequest,
@@ -288,6 +289,8 @@ export async function handleCheckoutSessionCompleted(session, { stripe = getStri
       return 'unchanged';
     }
     console.error(`Untracked Stripe hold: session ${session.id} for ${referenceId} completed with PaymentIntent ${paymentIntentId} in requires_capture, but its payment record is ${current ? `"${current.status}"` : 'missing'}. Not recorded or released automatically; staff review required.`);
+    // Internal staff alert when alerts are enabled; never throws or waits.
+    reportUntrackedHold({ sessionId: session.id, referenceId, paymentIntentId, recordStatus: current?.status ?? null });
     return 'untracked_hold';
   }
 

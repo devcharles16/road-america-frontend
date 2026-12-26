@@ -160,7 +160,7 @@ function nextBatch(items, key, cursor, limit, nowMs) {
 }
 
 /** Every row of a query, page by page (ordered by id), until a page comes back empty. */
-async function selectAll(build) {
+export async function selectAll(build) {
   const out = [];
   for (let from = 0; ;) {
     const { data, error } = await build().order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1);
@@ -171,12 +171,26 @@ async function selectAll(build) {
   }
 }
 
-export function createAuthorizationReconciler({ env = process.env, now = () => Date.now(), log = console } = {}) {
+// onRunComplete (RA-01 Phase 2D): called with each run's summary after the run, e.g. by the
+// internal alert module. It only reads the summary; any failure in it is logged and can never
+// affect reconciliation. The summary carries, besides the counts:
+//   issues          every review item of this run ({ key, message }), one per key
+//   rowRefs         row id -> booking reference, for rows this run loaded
+//   evaluatedRowIds rows this run positively checked (pass A completed, or Stripe identity verified)
+//   okTicketRefs    bookings for which HubSpot returned exactly one ticket this run
+//   ambiguityComplete / ambiguousKeys  the full capitalization-ambiguity check, when it completed
+//   hubspotReadOk   true / false / null (not attempted) for this run's HubSpot read
+//   runFailed       true when the run stopped on an error
+// The run waits for onRunComplete at most afterRunWaitMs; if it has not finished by then it keeps
+// going in the background and the run ends normally, so a stalled callback never blocks later runs.
+export const AFTER_RUN_WAIT_MS = 2 * 60 * 1000;
+export function createAuthorizationReconciler({ env = process.env, now = () => Date.now(), log = console, onRunComplete = null, afterRunWaitMs = AFTER_RUN_WAIT_MS } = {}) {
   const state = { running: false, reviewLoggedAt: new Map(), rowCursor: null, bookingCursor: null };
 
   function info(message) { log.log(`${PREFIX} ${message}`); }
   function review(key, message, summary) {
     if (summary) summary.review++;
+    if (summary?.issues && !summary.issues.some((i) => i.key === key)) summary.issues.push({ key, message });
     const t = now();
     const last = state.reviewLoggedAt.get(key);
     if (last != null && t - last < REVIEW_REPEAT_MS) return;
@@ -194,19 +208,36 @@ export function createAuthorizationReconciler({ env = process.env, now = () => D
     const mode = currentMode();
     if (mode === 'off') return { mode, skipped: true };
     state.running = true;
-    const summary = { mode, checked: 0, bookingsChecked: 0, corrected: 0, wouldCorrect: 0, review: 0, otherMode: 0, errors: 0 };
+    const summary = {
+      mode, checked: 0, bookingsChecked: 0, corrected: 0, wouldCorrect: 0, review: 0, otherMode: 0, errors: 0,
+      issues: [], rowRefs: new Map(), evaluatedRowIds: new Set(), okTicketRefs: new Set(),
+      ambiguityComplete: false, ambiguousKeys: new Set(), hubspotReadOk: null, runFailed: false, expectedLive: null,
+    };
     try {
-      const stripe = readOnlyStripe(getStripeClient());
-      const ctx = { mode, stripe, expectedLive: getStripeEnvironment() === 'live', summary, liveHolds: new Set() };
-      await reconcileWithStripe(ctx);
-      await reconcileHubspot(ctx);
-    } catch (err) {
-      summary.errors++;
-      log.error(`${PREFIX} run failed: ${err?.message || err}`);
+      try {
+        const stripe = readOnlyStripe(getStripeClient());
+        const ctx = { mode, stripe, expectedLive: getStripeEnvironment() === 'live', summary, liveHolds: new Set() };
+        summary.expectedLive = ctx.expectedLive;
+        await reconcileWithStripe(ctx);
+        await reconcileHubspot(ctx);
+      } catch (err) {
+        summary.errors++;
+        summary.runFailed = true;
+        log.error(`${PREFIX} run failed: ${err?.message || err}`);
+      }
+      info(`${mode} run: ${summary.checked} payment rows and ${summary.bookingsChecked} bookings checked, ${mode === 'active' ? `${summary.corrected} corrected` : `${summary.wouldCorrect} would be corrected`}, ${summary.review} for review, ${summary.otherMode} other-mode rows skipped, ${summary.errors} errors.`);
+      if (onRunComplete) {
+        let timer;
+        const callback = Promise.resolve().then(() => onRunComplete(summary))
+          .catch((err) => { log.error(`${PREFIX} after-run processing failed: ${err?.message || err}`); });
+        const waited = new Promise((resolve) => { timer = setTimeout(() => resolve('timeout'), afterRunWaitMs); timer.unref?.(); });
+        const outcome = await Promise.race([callback.then(() => 'done'), waited]);
+        clearTimeout(timer);
+        if (outcome === 'timeout') log.error(`${PREFIX} after-run processing still running after ${afterRunWaitMs} ms; not waited for.`);
+      }
     } finally {
       state.running = false;
     }
-    info(`${mode} run: ${summary.checked} payment rows and ${summary.bookingsChecked} bookings checked, ${mode === 'active' ? `${summary.corrected} corrected` : `${summary.wouldCorrect} would be corrected`}, ${summary.review} for review, ${summary.otherMode} other-mode rows skipped, ${summary.errors} errors.`);
     return summary;
   }
 
@@ -269,6 +300,8 @@ export function createAuthorizationReconciler({ env = process.env, now = () => D
       review(`row:${row.id}:identity`, `${label}: ${problem}; left unchanged.`, ctx.summary);
       return null;
     }
+    ctx.summary.rowRefs.set(row.id, row.reference_id);
+    ctx.summary.evaluatedRowIds.add(row.id);
     return pi;
   }
 
@@ -283,7 +316,9 @@ export function createAuthorizationReconciler({ env = process.env, now = () => D
       if (row.livemode !== ctx.expectedLive) { ctx.summary.otherMode++; continue; } // defense in depth
       ctx.summary.checked++;
       try {
+        ctx.summary.rowRefs.set(row.id, row.reference_id);
         await reconcileRow(ctx, row);
+        ctx.summary.evaluatedRowIds.add(row.id);
       } catch (err) {
         ctx.summary.errors++;
         review(`row:${row.id}:error`, `attempt #${row.id} (${row.reference_id}) could not be reconciled: ${err?.message || err}`, ctx.summary);
@@ -439,6 +474,8 @@ export function createAuthorizationReconciler({ env = process.env, now = () => D
     // stored reference (all payment rows, any mode or status, and all quotes), and are review-only.
     // Stored references are never changed or combined.
     const ambiguous = await ambiguousReferenceKeys();
+    ctx.summary.ambiguityComplete = true;
+    ctx.summary.ambiguousKeys = ambiguous;
     const all = [];
     for (const ref of [...new Set([...live, ...recent].map((r) => r.reference_id))].sort()) {
       if (ambiguous.has(normalizeQuoteNumberForSearch(ref))) {
@@ -464,13 +501,16 @@ export function createAuthorizationReconciler({ env = process.env, now = () => D
     let tickets;
     try {
       tickets = await getCardHoldStatusesForQuoteNumbers(candidates.map((c) => c.ref));
+      ctx.summary.hubspotReadOk = true;
     } catch (err) {
+      ctx.summary.hubspotReadOk = false;
       review('hubspot:unavailable', `HubSpot could not be read (${err?.message || err}); Card Hold Status left unchanged this run.`, ctx.summary);
       return;
     }
 
     for (const c of candidates) {
       const found = tickets.get(c.ref);
+      if (Array.isArray(found) && found.length === 1) ctx.summary.okTicketRefs.add(c.ref);
       if (found === null) {
         review(`hubspot:${c.ref}:ambiguous`, `Quote Number ${c.ref} is ambiguous in HubSpot (another booking's reference differs only in capitalization); Card Hold Status left unchanged.`, ctx.summary);
         continue;
