@@ -1,0 +1,1 @@
+await svc.paymentIntents.incrementAuthorization(id, { amount: 1 });

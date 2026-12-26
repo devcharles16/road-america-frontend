@@ -1,0 +1,1 @@
+import Webhooks from 'stripe/cjs/Webhooks.js';

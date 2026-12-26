@@ -1,0 +1,15 @@
+// Allowed operations only: must produce no violation.
+const pi = await gateway.paymentIntents.retrieve(id, { expand: ['latest_charge'] });
+await gateway.paymentIntents.capture(id, { amount_to_capture: 1 }, { idempotencyKey: k });
+await gateway.paymentIntents.cancel(id);
+const s = await gateway.checkout.sessions.create(params, { idempotencyKey: k });
+await gateway.checkout.sessions.retrieve(s.id);
+await gateway.checkout.sessions.expire(s.id);
+const event = gateway.webhooks.constructEvent(body, sig, secret);
+const rows = await supabase.from('customers').select('id');
+// Legitimate Stripe references that must not be flagged:
+const hosted = 'https://checkout.stripe.com/c/pay/cs_test_example';
+const docs = 'https://docs.stripe.com/payments/checkout';
+const dashboard = 'https://dashboard.stripe.com/test/payments';
+const guide = 'https://stripe.com/docs/webhooks';
+const supabaseRows = await fetchImpl(`${url}/rest/v1/customers?select=*`);
