@@ -20,6 +20,7 @@ import { trustProxyHops, requestDiagnostics, diagnosticsEnabled } from "./utils/
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { createSecurityMonitor } from "./security/securityMonitor.js";
 import { createAuthorizationReconciler } from "./payments/authorizationReconciler.js";
+import { createAuthorizationAlerts } from "./payments/authorizationAlerts.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 
 dotenv.config();
@@ -192,5 +193,9 @@ app.listen(PORT, () => {
   createSecurityMonitor().start();
   // Hourly Stripe/Supabase/HubSpot authorization reconciliation (separate module; off unless
   // AUTHORIZATION_RECONCILIATION_MODE is observe or active). See payments/authorizationReconciler.js.
-  createAuthorizationReconciler().start();
+  // Internal staff alerts on its results (off unless AUTHORIZATION_ALERTS=on); see
+  // payments/authorizationAlerts.js.
+  const authorizationAlerts = createAuthorizationAlerts();
+  authorizationAlerts.register();
+  createAuthorizationReconciler({ onRunComplete: authorizationAlerts.processRun }).start();
 });
