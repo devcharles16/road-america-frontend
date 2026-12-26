@@ -1,0 +1,2 @@
+const UPSTREAM_HOST = 'api.stripe.com';
+const req = http.request({ host: UPSTREAM_HOST, path: target });

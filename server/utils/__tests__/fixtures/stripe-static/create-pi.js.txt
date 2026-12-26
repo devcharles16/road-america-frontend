@@ -1,0 +1,1 @@
+const intent = await gateway.paymentIntents.create({ amount: 100, currency: 'usd' });

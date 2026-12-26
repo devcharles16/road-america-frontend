@@ -1,0 +1,1 @@
+const pay = require('stripe')(process.env.KEY);
