@@ -328,8 +328,10 @@ alter table public.ra_vision_history enable row level security;
 alter table public.ra_projects enable row level security;
 alter table public.ra_project_history enable row level security;
 
+-- Supabase's default privileges grant ALL on new tables to service_role too,
+-- so revoke from it as well and grant back only what the server needs.
 revoke all on public.ra_vision, public.ra_vision_history, public.ra_projects, public.ra_project_history
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 grant select on public.ra_vision, public.ra_vision_history, public.ra_projects, public.ra_project_history
   to service_role;
 grant insert, update on public.ra_vision, public.ra_projects to service_role;

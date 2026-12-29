@@ -18,6 +18,7 @@ import { createQueue, createSupabaseLike } from './helpers/pgliteSupabase.mjs';
 
 const SETUP = fs.readFileSync(new URL('../vision_projects_setup.sql', import.meta.url), 'utf8');
 const ROLLBACK = fs.readFileSync(new URL('../vision_projects_rollback.sql', import.meta.url), 'utf8');
+const VERIFY = fs.readFileSync(new URL('../vision_projects_verify.sql', import.meta.url), 'utf8');
 const ADMIN_ID = '00000000-0000-0000-0000-00000000000a';
 let db;
 
@@ -234,6 +235,22 @@ test('visible history hides display-order changes but the database keeps them', 
   const probe = overview.projects.find((x) => x.id === p.id);
   assert.equal(probe.source, 'Example source', 'source stays on the project record');
   assert.equal(probe.sort_order, 99);
+});
+
+test('read-only verification script passes on the migration and catches an exposure', async () => {
+  const rows = (await db.query(VERIFY)).rows;
+  assert.ok(rows.length >= 30, `expected all checks, got ${rows.length}`);
+  assert.deepEqual(rows.filter((r) => !r.ok).map((r) => r.check_name), []);
+
+  // Simulate a mistake: a grant to the browser role. The script must flag it.
+  await db.exec('grant select on public.ra_projects to anon');
+  try {
+    const failed = (await db.query(VERIFY)).rows.filter((r) => !r.ok).map((r) => r.check_name);
+    assert.deepEqual(failed, ['no anon privileges on ra_projects']);
+  } finally {
+    await db.exec('revoke select on public.ra_projects from anon');
+  }
+  assert.ok((await db.query(VERIFY)).rows.every((r) => r.ok));
 });
 
 test('rollback removes everything it created', async () => {
