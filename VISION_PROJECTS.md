@@ -45,22 +45,74 @@ session, never from the request body), or the `--actor` given to the CLI.
   the database but not shown in the history.
 - Automatic reminders are out of scope for this version.
 
-## Setup (not yet applied)
+## Release plan
 
-1. Review and run `vision_projects_setup.sql` in the Supabase SQL editor.
-2. Run the private seed file (kept outside this repository) in the SQL
-   editor. It refuses to run if any project already exists.
-3. **Only after step 1**, add `ra_projects`, `ra_project_history`,
-   `ra_vision` and `ra_vision_history` to `LOCKED` in
-   `server/security/exposureCheck.js` (and update
-   `tests/security/exposureCheck.test.mjs`), so the hourly security monitor
-   also proves these tables stay closed to the public. Doing this before the
-   tables exist would make the monitor report FAIL (a missing table is
-   "unverified").
-4. Deploy the server and frontend.
+### Why the migration comes before the merge
 
-Rollback: `vision_projects_rollback.sql` (deletes the data and its history;
-export first).
+This change set includes the security-monitor update (the 4 new tables are on
+the `LOCKED` list). The hourly **Scheduled checks** workflow runs from `main`,
+and the backend's own monitor runs from the deployed server. A listed table
+that does not exist yet is reported as "unverified", which is a FAIL. So the
+tables must exist **before** this is merged or deployed.
+
+### Deployment order
+
+1. **Review and approve the PR.** Do not merge yet.
+2. **Run the migration** — `vision_projects_setup.sql` in the Supabase SQL
+   editor (one transaction; touches no existing table).
+3. **Verify the database** — run `vision_projects_verify.sql` (read-only).
+   Every row must be `ok = true`. If not, stop and roll back the application
+   steps below (nothing has been deployed yet).
+4. **Check public exposure from the branch** — on a trusted machine, from this
+   branch: `SUPABASE_URL=… SUPABASE_ANON_KEY=… npm run security:exposure-check`
+   must print `PASS` (the anon key cannot read any of the 14 locked tables).
+5. **Load the private seed** — run the private seed file (kept outside this
+   repository) once in the SQL editor. It refuses to run if data exists.
+6. **Live Supabase checks** (server key, trusted machine, from `server/`):
+   - `node scripts/visionProjects.js list` — overview query and ordering.
+   - `node scripts/visionProjects.js history --limit 5` — history query, the
+     `ra_projects(title)` embed and the display-order filter (expect
+     "Project created" entries, no `sort_order` rows).
+   - `node scripts/visionProjects.js update <id> --version <n> --actor "<admin> (release check)" --note "Release verification"`,
+     check the dry run, then repeat with `--apply` — exercises the save
+     function through PostgREST. It adds one dated note to that project's
+     history and changes no field.
+   - Repeat it with `--version <n+1>` and `--apply`: it must be rejected as
+     changed by someone else (the version check works live). A note-only
+     update does not change the version.
+   - If a call fails with `PGRST202` (function not found), reload the API
+     schema cache: `notify pgrst, 'reload schema';` and retry.
+7. **Merge the PR** and deploy the **server** (Render), then the
+   **frontend** (Netlify), if they do not auto-deploy from `main`.
+8. **Browser checks with real accounts**:
+   - Admin: `/admin` shows the Vision & Projects card; `/admin/vision` loads;
+     one edit saves and appears in the change history with the admin's email.
+   - Employee: no sidebar link, no dashboard card; `/admin/vision` redirects
+     to `/login`.
+9. **Monitoring**: the next hourly runs show `Scheduled check: PASS` (GitHub
+   Actions) and `[security-monitor] check: PASS` (Render logs).
+
+### Rollback (keeps all project data)
+
+The database objects are additive and private, so rolling back the
+application never requires touching data.
+
+- **Application rollback**: use Render's and Netlify's "roll back to previous
+  deploy", or revert the merge commit on `main` and redeploy. The page and API
+  disappear; the tables, project data and history stay in the database,
+  untouched and still closed to the public (RLS on, no browser grants).
+- **Keep the monitor entries** while the tables exist, so they stay covered by
+  the hourly check. If the whole merge is reverted, re-apply only the
+  security-monitor commit.
+- **Database**: do nothing. Re-run `vision_projects_verify.sql` to confirm the
+  tables are still locked. Redeploying later picks up the same data; the seed
+  will refuse to run again, so nothing is duplicated.
+- **Wrong data after the seed**: correct it through the page or the CLI (the
+  history records the correction). Do not delete rows.
+- `vision_projects_rollback.sql` is **not** a rollback step. It permanently
+  deletes the tables, data and history and is only for removing the feature
+  for good, after exporting the data (see its header). If it is ever run, the
+  monitor entries must be removed first.
 
 ## Updating records from the command line (admins and Claude)
 
@@ -107,7 +159,11 @@ pull requests or logs.
 ## Tests
 
 ```bash
-npm run test:vision-db                 # real Postgres (PGlite): permissions, history, conflicts, rollback
-VISION_SEED_FILE=<path to private seed> npm run test:vision-db   # also checks the seed data
-cd server && node --test utils/__tests__/visionProjects.test.js utils/__tests__/adminVisionProjectsRouter.test.js
+npm run test:vision-db        # real Postgres (PGlite): permissions, history, conflicts, verify script, rollback (runs in CI)
+VISION_SEED_FILE=<private seed> VISION_SEED_CHECKS=<private checks> npm run test:vision-db   # also checks the seed
+cd server && node --test utils/__tests__/visionProjects*.test.js utils/__tests__/adminVisionProjectsRouter.test.js
 ```
+
+`visionProjectsSupabaseRequests.test.js` checks, with the real supabase-js client and no network, that the exact
+PostgREST requests (embed, filters, RPC parameter names) match the migration. Whether a live Supabase project
+answers them correctly is verified by steps 3, 4 and 6 of the deployment order.
