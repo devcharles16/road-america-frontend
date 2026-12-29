@@ -30,6 +30,7 @@
   - `/admin/quotes` - AdminQuotesPage
   - `/admin/blog` - AdminBlogPage
   - `/admin/users` - AdminUsersPage (admin-only nested route)
+  - `/admin/vision` - AdminVisionProjectsPage (admin-only nested route; see VISION_PROJECTS.md)
 
 ---
 
@@ -68,6 +69,7 @@
   - `/api/blog` - Public blog endpoints (GET list, GET by slug)
   - `/api/admin/blog` - Admin blog CRUD (GET, POST, PATCH, DELETE)
   - `/api/admin/users` - User management (GET, POST)
+  - `/api/admin/vision-projects` - Vision & Projects (admin only; GET overview/history, POST/PATCH projects)
   - `/api` - Mounted shipments router
 - `routes/shipmentsRouter.js` - Shipment & quote routes:
   - POST `/api/quotes` - Create quote (public)

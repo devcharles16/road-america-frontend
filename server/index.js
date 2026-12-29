@@ -22,6 +22,7 @@ import { createSecurityMonitor } from "./security/securityMonitor.js";
 import { createAuthorizationReconciler } from "./payments/authorizationReconciler.js";
 import { createAuthorizationAlerts } from "./payments/authorizationAlerts.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
+import adminVisionProjectsRouter from "./routes/adminVisionProjectsRouter.js";
 
 dotenv.config();
 
@@ -168,6 +169,9 @@ app.post("/api/admin/users", requireAuth, requireRole("admin"), async (req, res)
     return res.status(500).json({ error: "Unexpected error." });
   }
 });
+// Admin-only Vision & Projects (private business plan and project backlog).
+app.use("/api/admin/vision-projects", requireAuth, requireRole("admin"), adminVisionProjectsRouter);
+
 app.use((req, _res, next) => {
   if (req.path.includes("my-shipments")) {
     console.log("📥 HIT", req.method, req.path, "origin=", req.headers.origin);

@@ -1,4 +1,6 @@
 import LiveShipmentsCard from "../components/admin/LiveShipmentsCard";
+import VisionProjectsSummaryCard from "../components/admin/VisionProjectsSummaryCard";
+import { useAuth } from "../context/AuthContext";
 
 // src/pages/AdminDashboardPage.tsx
 import {
@@ -21,6 +23,7 @@ import { adminListQuotes } from "../services/adminQuotesService";
 // ... other imports
 
 export default function AdminDashboardPage() {
+  const { role } = useAuth();
   const [stats, setStats] = useState({
     activeShipments: 0,
     quotesToday: 0,
@@ -154,6 +157,9 @@ export default function AdminDashboardPage() {
           </Link>
         ))}
       </section>
+
+      {/* Vision & Projects (admins only) */}
+      {role === "admin" && <VisionProjectsSummaryCard />}
 
       {/* Charts row */}
       <section className="grid gap-4 md:grid-cols-2">
