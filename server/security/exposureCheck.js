@@ -10,6 +10,8 @@ export const LOCKED = [
   "quotes", "shipments", "profiles", "payment_authorizations", "booking_selections",
   "booking_details", "booking_cancellations", "booking_audit_log",
   "customer_notification_preferences", "business_inquiries",
+  // Admin Vision & Projects (vision_projects_setup.sql). Ship only after that migration has run.
+  "ra_projects", "ra_project_history", "ra_vision", "ra_vision_history",
 ];
 // Tables that would rely on row-level security only (0 visible rows expected).
 // Empty since the Stage B migration (2026-12-16); kept for future use.
