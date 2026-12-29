@@ -239,11 +239,19 @@ export async function getProject(db, id, { now = new Date(), timeZone = PROJECTS
   return enrichProject(data, todayIn(timeZone, now));
 }
 
+// Recorded in the database (complete audit trail) but not shown in the
+// history people read: display order is a presentation detail.
+export const HIDDEN_HISTORY_FIELDS = ['sort_order'];
+
+// PostgREST: keep rows with no field (created / note) or a visible field.
+export const VISIBLE_HISTORY_FILTER = `field.is.null,field.not.in.(${HIDDEN_HISTORY_FIELDS.join(',')})`;
+
 export async function listHistory(db, { projectId = null, limit = 100 } = {}) {
   const n = Math.min(Math.max(Number.parseInt(limit, 10) || 100, 1), 500);
   let q = db
     .from('ra_project_history')
     .select('id, project_id, changed_at, changed_by_label, change_type, field, old_value, new_value, note, ra_projects(title)')
+    .or(VISIBLE_HISTORY_FILTER)
     .order('changed_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(n);

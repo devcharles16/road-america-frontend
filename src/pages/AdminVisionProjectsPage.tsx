@@ -45,7 +45,6 @@ const FIELD_LABELS: Record<string, string> = {
   blockers: "Blockers",
   notes: "Notes",
   source: "Source",
-  sort_order: "Order",
 };
 
 const CARD = "rounded-2xl border border-[#172B3D]/10 bg-background-warm p-4";
@@ -632,7 +631,7 @@ export default function AdminVisionProjectsPage() {
                 {formatTimestamp(h.changed_at)} · {h.changed_by_label}
                 {!historyFilter && h.project_title ? ` · ${h.project_title}` : ""}
               </p>
-              {h.change_type === "created" && <p>Created “{h.new_value}”</p>}
+              {h.change_type === "created" && <p className="font-medium">Project created: {h.new_value}</p>}
               {h.change_type === "updated" && h.field && (
                 <p>
                   {FIELD_LABELS[h.field] ?? h.field}: <span className="text-text-muted">{historyValue(h.field, h.old_value)}</span> →{" "}

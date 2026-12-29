@@ -114,7 +114,7 @@ export async function run(db, argv, out = console.log) {
       const rows = await listHistory(db, { projectId: args[0] || null, limit: opts.limit });
       if (opts.json) return out(JSON.stringify(rows, null, 2));
       for (const h of rows) {
-        const what = h.change_type === 'updated' ? `${h.field}: ${h.old_value ?? '∅'} → ${h.new_value ?? '∅'}` : h.change_type;
+        const what = h.change_type === 'updated' ? `${h.field}: ${h.old_value ?? '∅'} → ${h.new_value ?? '∅'}` : h.change_type === 'created' ? `Project created: ${h.new_value}` : 'note';
         out(`${h.changed_at}  ${h.changed_by_label}  [${h.project_title}] ${what}${h.note ? `  — ${h.note}` : ''}`);
       }
       return;

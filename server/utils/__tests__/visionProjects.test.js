@@ -135,3 +135,21 @@ test('server mounts the Vision & Projects API behind auth and the admin role', (
   const src = fs.readFileSync(new URL('../../index.js', import.meta.url), 'utf8');
   assert.match(src, /app\.use\("\/api\/admin\/vision-projects", requireAuth, requireRole\("admin"\), adminVisionProjectsRouter\)/);
 });
+
+test('listHistory asks Supabase to hide display-order rows but keep created/note rows', async () => {
+  const { listHistory, VISIBLE_HISTORY_FILTER } = await import('../visionProjects.js');
+  assert.equal(VISIBLE_HISTORY_FILTER, 'field.is.null,field.not.in.(sort_order)');
+  const calls = [];
+  const q = {
+    select: (c) => (calls.push(['select', c]), q),
+    or: (e) => (calls.push(['or', e]), q),
+    order: (c) => (calls.push(['order', c]), q),
+    limit: (n) => (calls.push(['limit', n]), q),
+    eq: (c, v) => (calls.push(['eq', c, v]), q),
+    then: (r) => r({ data: [{ id: 1, field: null, ra_projects: { title: 'T' } }], error: null }),
+  };
+  const rows = await listHistory({ from: () => q }, { projectId: 'p1', limit: 5 });
+  assert.deepEqual(calls.find((c) => c[0] === 'or'), ['or', VISIBLE_HISTORY_FILTER]);
+  assert.deepEqual(calls.find((c) => c[0] === 'eq'), ['eq', 'project_id', 'p1']);
+  assert.equal(rows[0].project_title, 'T');
+});

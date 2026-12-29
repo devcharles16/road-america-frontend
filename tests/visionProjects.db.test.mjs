@@ -13,7 +13,8 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createProject, updateProject, saveVision, todayIn, enrichProject } from '../server/utils/visionProjects.js';
+import { createProject, updateProject, saveVision, todayIn, enrichProject, listHistory, loadOverview } from '../server/utils/visionProjects.js';
+import { createQueue, createSupabaseLike } from './helpers/pgliteSupabase.mjs';
 
 const SETUP = fs.readFileSync(new URL('../vision_projects_setup.sql', import.meta.url), 'utf8');
 const ROLLBACK = fs.readFileSync(new URL('../vision_projects_rollback.sql', import.meta.url), 'utf8');
@@ -32,20 +33,8 @@ async function denied(role, sql, params = []) {
   await assert.rejects(() => as(role, sql, params), /permission denied/i, `${role} should be denied: ${sql}`);
 }
 
-// Minimal stand-in for the Supabase client's .rpc(), executed as service_role.
-const rpcClient = {
-  async rpc(name, params) {
-    const keys = Object.keys(params);
-    const args = keys.map((k, i) => `${k} => $${i + 1}`).join(', ');
-    const values = keys.map((k) => (params[k] !== null && typeof params[k] === 'object' ? JSON.stringify(params[k]) : params[k]));
-    try {
-      const r = await as('service_role', `select * from public.${name}(${args})`, values);
-      return { data: r.rows[0], error: null };
-    } catch (e) {
-      return { data: null, error: { message: e.message, code: e.code } };
-    }
-  },
-};
+// Supabase-like client over PGlite (service_role), shared with the local preview.
+let client;
 
 const save = (id, version, changes, label = 'admin@example.test', note = null) =>
   as('service_role', 'select * from public.ra_project_save($1, $2, $3::jsonb, $4, $5, $6)', [id, version, JSON.stringify(changes), ADMIN_ID, label, note]);
@@ -61,6 +50,7 @@ before(async () => {
     alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role;
   `);
   await db.exec(SETUP);
+  client = createSupabaseLike(createQueue(db));
 });
 
 test('browser roles cannot read, write or call anything', async () => {
@@ -90,7 +80,7 @@ test('direct writes are refused even for the server role, so history cannot be s
   await assert.rejects(() => as('service_role', `delete from public.ra_projects where id = $1`, [p.id]), /use the save function|permission denied/);
 });
 
-test('create records a dated history row with the actor', async () => {
+test('create records ONE dated "created" history entry with the actor', async () => {
   const p = (await save(null, null, { title: 'Example project A', target_deadline: '2027-04-17' }, 'admin@example.test', 'From the email')).rows[0];
   assert.equal(p.status, 'unconfirmed');
   assert.equal(p.deadline_status, 'target');
@@ -101,7 +91,10 @@ test('create records a dated history row with the actor', async () => {
   assert.equal(h[0].changed_by, ADMIN_ID);
   assert.equal(h[0].note, 'From the email');
   assert.ok(h[0].changed_at instanceof Date);
-  assert.deepEqual(h.slice(1).map((x) => [x.field, x.new_value]), [['target_deadline', '2027-04-17']]);
+  assert.equal(h.length, 1, 'no per-field rows for the initial values');
+  // The initial values are kept on the project record itself.
+  const row = (await as('service_role', 'select target_deadline, source from public.ra_projects where id = $1', [p.id])).rows[0];
+  assert.equal(row.target_deadline.toISOString().slice(0, 10), '2027-04-17');
 });
 
 test('update records one history row per changed field, with old and new values', async () => {
@@ -177,20 +170,20 @@ test('vision save keeps the previous version in history', async () => {
 
 test('JS data layer writes through the same path (create, update, conflict, validation)', async () => {
   const actor = { id: ADMIN_ID, label: 'admin@example.test' };
-  const p = await createProject(rpcClient, { changes: { title: 'Example project C', target_deadline: '2027-04-20' }, actor });
+  const p = await createProject(client, { changes: { title: 'Example project C', target_deadline: '2027-04-20' }, actor });
   assert.equal(p.version, 1);
-  const u = await updateProject(rpcClient, { id: p.id, expectedVersion: 1, changes: { owner: 'Alex', next_action: 'Write the plan' }, actor });
+  const u = await updateProject(client, { id: p.id, expectedVersion: 1, changes: { owner: 'Alex', next_action: 'Write the plan' }, actor });
   assert.equal(u.owner, 'Alex');
   await assert.rejects(
-    () => updateProject(rpcClient, { id: p.id, expectedVersion: 1, changes: { owner: 'Sam' }, actor }),
+    () => updateProject(client, { id: p.id, expectedVersion: 1, changes: { owner: 'Sam' }, actor }),
     (e) => e.name === 'ConflictError',
   );
   await assert.rejects(
-    () => updateProject(rpcClient, { id: p.id, expectedVersion: 2, changes: { deadline_status: 'unscheduled' }, actor }),
+    () => updateProject(client, { id: p.id, expectedVersion: 2, changes: { deadline_status: 'unscheduled' }, actor }),
     (e) => e.name === 'ValidationError',
   );
-  await assert.rejects(() => updateProject(rpcClient, { id: p.id, expectedVersion: 2, changes: {}, actor }), /nothing to change/);
-  await saveVision(rpcClient, { content: { summary: 'v3' }, actor });
+  await assert.rejects(() => updateProject(client, { id: p.id, expectedVersion: 2, changes: {}, actor }), /nothing to change/);
+  await saveVision(client, { content: { summary: 'v3' }, actor });
 });
 
 // The seed's content is private, so only generic rules are checked here.
@@ -214,6 +207,33 @@ test('private seed loads and follows the rules (only when VISION_SEED_FILE is se
     await check(seedDb, { assert, todayIn, enrichProject });
   }
   await assert.rejects(() => seedDb.exec(seedSql), /already has data/);
+});
+
+test('visible history hides display-order changes but the database keeps them', async () => {
+  const p = (await save(null, null, { title: 'Order probe', source: 'Example source', sort_order: 5 })).rows[0];
+  await save(p.id, 1, { sort_order: 99 }, 'admin@example.test');
+  await save(p.id, 2, { owner: 'Alex' }, 'admin@example.test', 'Assigned');
+
+  const stored = (await as('service_role', 'select change_type, field from public.ra_project_history where project_id = $1 order by id', [p.id])).rows;
+  assert.deepEqual(stored, [
+    { change_type: 'created', field: null },
+    { change_type: 'updated', field: 'sort_order' },
+    { change_type: 'updated', field: 'owner' },
+  ], 'complete audit trail in the database');
+
+  const visible = await listHistory(client, { projectId: p.id });
+  assert.deepEqual(visible.map((h) => [h.change_type, h.field]), [['updated', 'owner'], ['created', null]]);
+  assert.equal(visible[1].new_value, 'Order probe');
+  assert.equal(visible[1].project_title, 'Order probe');
+  assert.equal(visible[0].note, 'Assigned');
+
+  const all = await listHistory(client, { limit: 500 });
+  assert.ok(all.length > 0 && all.every((h) => h.field !== 'sort_order'), 'no display-order rows in the full feed');
+
+  const overview = await loadOverview(client);
+  const probe = overview.projects.find((x) => x.id === p.id);
+  assert.equal(probe.source, 'Example source', 'source stays on the project record');
+  assert.equal(probe.sort_order, 99);
 });
 
 test('rollback removes everything it created', async () => {

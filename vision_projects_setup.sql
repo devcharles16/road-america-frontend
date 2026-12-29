@@ -250,14 +250,11 @@ begin
     v_new.created_at := now();
     v_new.created_by_label := v_label;
     insert into public.ra_projects select v_new.*;
+    -- One "Project created" entry. The initial values live on the project
+    -- row itself; every later change records its old and new value, so the
+    -- starting state can always be reconstructed.
     insert into public.ra_project_history (project_id, changed_by, changed_by_label, change_type, new_value, note)
     values (v_new.id, p_actor_id, v_label, 'created', v_new.title, v_note);
-    for v_key in select unnest(v_allowed) loop
-      if v_key <> 'title' and v_changes ? v_key and to_jsonb(v_new)->>v_key is not null then
-        insert into public.ra_project_history (project_id, changed_by, changed_by_label, change_type, field, new_value)
-        values (v_new.id, p_actor_id, v_label, 'updated', v_key, to_jsonb(v_new)->>v_key);
-      end if;
-    end loop;
     return v_new;
   end if;
 

@@ -39,6 +39,10 @@ session, never from the request body), or the `--actor` given to the CLI.
   reported completed, cancelled or on hold. **Due soon**: within 7 days
   (including today). Dates are evaluated in `America/New_York` (override with
   the server env var `PROJECTS_TIMEZONE`).
+- History: creating a project is one "Project created" entry (its starting
+  values stay on the project record, including its source). Every later field
+  change records old and new values. Display-order changes are recorded in
+  the database but not shown in the history.
 - Automatic reminders are out of scope for this version.
 
 ## Setup (not yet applied)
