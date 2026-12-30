@@ -31,6 +31,8 @@ jobs:
         run: npm run test:blog
       - name: Vehicle lookup tests
         run: npm run test:vehicles
+      - name: Vision & Projects database tests (PGlite; no private data)
+        run: npm run test:vision-db
 
   backend:
     runs-on: ubuntu-latest

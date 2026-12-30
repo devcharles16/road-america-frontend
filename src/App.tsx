@@ -34,6 +34,7 @@ import PostLoginRedirectPage from "./pages/PostLoginRedirectPage";
 import AdminQuotesPage from "./pages/AdminQuotesPage";
 import AdminBookingDetailsPage from "./pages/AdminBookingDetailsPage";
 import AdminStaffSopPage from "./pages/AdminStaffSopPage";
+import AdminVisionProjectsPage from "./pages/AdminVisionProjectsPage";
 import RequireRoles from "./routes/RequireRoles";
 import LandingPage from "./pages/LandingPage";
 import GlobalBanner from "./components/GlobalBanner";
@@ -124,6 +125,7 @@ function App() {
             <Route element={<RequireRoles allowed={["admin"]} redirectTo="/login" />}>
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="request-diagnostics" element={<AdminRequestDiagnosticsPage />} />
+              <Route path="vision" element={<AdminVisionProjectsPage />} />
             </Route>
           </Route>
         </Route>
