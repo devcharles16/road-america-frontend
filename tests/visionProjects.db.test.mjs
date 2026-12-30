@@ -19,6 +19,7 @@ import { createQueue, createSupabaseLike } from './helpers/pgliteSupabase.mjs';
 const SETUP = fs.readFileSync(new URL('../vision_projects_setup.sql', import.meta.url), 'utf8');
 const ROLLBACK = fs.readFileSync(new URL('../vision_projects_rollback.sql', import.meta.url), 'utf8');
 const VERIFY = fs.readFileSync(new URL('../vision_projects_verify.sql', import.meta.url), 'utf8');
+const PATCH = fs.readFileSync(new URL('../vision_projects_patch_conflict_code.sql', import.meta.url), 'utf8');
 const ADMIN_ID = '00000000-0000-0000-0000-00000000000a';
 let db;
 
@@ -125,6 +126,9 @@ test('stale edits are rejected instead of overwriting', async () => {
   await save(p.id, 1, { owner: 'Alex' });
   await assert.rejects(() => save(p.id, 1, { owner: 'Sam' }), /version_conflict/);
   await assert.rejects(() => save(p.id, null, { owner: 'Sam' }), /version_conflict/);
+  // PostgREST automatically retries 40001/40P01, which turned a conflict into a gateway timeout
+  // on real Supabase. The conflict must use a code that is never retried.
+  await assert.rejects(() => save(p.id, 1, { owner: 'Sam' }), (e) => e.code === 'P0001' && /version_conflict/.test(e.message));
   const cur = (await as('service_role', 'select owner, version from public.ra_projects where id = $1', [p.id])).rows[0];
   assert.deepEqual(cur, { owner: 'Alex', version: 2 });
 });
@@ -250,6 +254,22 @@ test('read-only verification script passes on the migration and catches an expos
   } finally {
     await db.exec('revoke select on public.ra_projects from anon');
   }
+  assert.ok((await db.query(VERIFY)).rows.every((r) => r.ok));
+});
+
+test('no error raised by the migration functions uses a SQLSTATE that PostgREST retries', () => {
+  const codes = [...SETUP.matchAll(/errcode\s*=\s*'([0-9A-Z]{5})'/g)].map((m) => m[1]);
+  assert.ok(codes.length > 0);
+  assert.deepEqual(codes.filter((c) => c === '40001' || c === '40P01'), []);
+});
+
+test('conflict-code patch keeps ra_project_save identical to the migration and leaves data alone', async () => {
+  const fp = async () => (await db.query("select md5(replace(prosrc, chr(13), '')) h from pg_proc where proname = 'ra_project_save'")).rows[0].h;
+  const data = async () => JSON.stringify((await db.query('select (select count(*) from public.ra_projects)::int p, (select count(*) from public.ra_project_history)::int h')).rows[0]);
+  const [f0, d0] = [await fp(), await data()];
+  await db.exec(PATCH);
+  assert.equal(await fp(), f0, 'patch body differs from vision_projects_setup.sql');
+  assert.equal(await data(), d0);
   assert.ok((await db.query(VERIFY)).rows.every((r) => r.ok));
 });
 

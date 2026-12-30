@@ -109,7 +109,7 @@ test('save calls: POST /rpc with exactly the migration parameter names', async (
 test('PostgREST errors from the save function map to the right HTTP outcome', async () => {
   const actor = { id: null, label: 'admin@example.test' };
   const cases = [
-    [{ code: '40001', message: 'version_conflict', details: 'expected version 1, current version 2', hint: null }, 'ConflictError'],
+    [{ code: 'P0001', message: 'version_conflict', details: 'expected version 1, current version 2', hint: null }, 'ConflictError'],
     [{ code: 'P0002', message: 'project not found', details: null, hint: null }, 'NotFoundError'],
     [{ code: '23514', message: 'new row for relation "ra_projects" violates check constraint', details: null, hint: null }, 'ValidationError'],
     [{ code: '22023', message: 'field version cannot be changed', details: null, hint: null }, 'ValidationError'],

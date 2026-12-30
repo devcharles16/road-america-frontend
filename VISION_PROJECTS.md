@@ -60,6 +60,11 @@ tables must exist **before** this is merged or deployed.
 1. **Review and approve the PR.** Do not merge yet.
 2. **Run the migration** — `vision_projects_setup.sql` in the Supabase SQL
    editor (one transaction; touches no existing table).
+2a. **Databases already migrated from commit `374a9289` or earlier** (production was):
+   run `vision_projects_patch_conflict_code.sql` once. It replaces only
+   `ra_project_save`, so a version conflict returns "changed by someone else"
+   instead of being retried by PostgREST until the gateway times out. No data
+   is touched. Fresh installs already include the fix.
 3. **Verify the database** — run `vision_projects_verify.sql` (read-only).
    Every row must be `ok = true`. If not, stop and roll back the application
    steps below (nothing has been deployed yet).

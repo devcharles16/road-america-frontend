@@ -87,7 +87,7 @@ test('bad input is a 400 and never reaches the database', async () => {
 });
 
 test('a stale edit is a 409 with a plain explanation', async () => {
-  const db = fakeDb({ rpcError: { message: 'version_conflict', code: '40001' } });
+  const db = fakeDb({ rpcError: { message: 'version_conflict', code: 'P0001' } });
   await withServer(db, async (base) => {
     const res = await patch(base, { expectedVersion: 2, changes: { owner: 'Alex' } });
     assert.equal(res.status, 409);

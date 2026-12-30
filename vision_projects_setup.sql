@@ -209,7 +209,9 @@ begin
       raise exception 'project not found' using errcode = 'P0002';
     end if;
     if p_expected_version is null or p_expected_version <> v_old.version then
-      raise exception 'version_conflict' using errcode = '40001',
+      -- Must NOT use 40001/40P01: PostgREST retries those automatically, so a
+      -- conflict would loop until the API gateway times out.
+      raise exception 'version_conflict' using errcode = 'P0001',
         detail = format('expected version %s, current version %s', p_expected_version, v_old.version);
     end if;
     v_new := v_old;
