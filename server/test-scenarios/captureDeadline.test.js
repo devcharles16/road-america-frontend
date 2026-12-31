@@ -196,7 +196,7 @@ beforeEach(() => {
   sessions.length = 0; pis.clear(); charges.clear(); stripeCalls.length = 0; hubspot.length = 0; logged.length = 0;
   captureBeforeColumnExists = true; failAuthorizationUpdate = false; ignoreExpand = false;
   errorWhenDeadlineWritten = null; authorizationUpdateAttempts = 0;
-  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null, website_tracking_status: 'Carrier Assigned' });
+  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null, website_tracking_status: 'Carrier Assigned' });
 });
 
 // ---------- scenarios ----------
@@ -276,7 +276,7 @@ describe('recording Stripe\'s actual capture deadline', () => {
     // No charge at all on the PaymentIntent.
     for (const t of Object.keys(db)) db[t].length = 0;
     sessions.length = 0; ignoreExpand = false;
-    db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_status: null });
+    db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_status: null });
     const s2 = await checkout('silver');
     stripeAuthorizes(s2, 'pi_n', null);
     assert.equal((await completed(s2, 'pi_n')).status, 200);
@@ -290,7 +290,7 @@ describe('recording Stripe\'s actual capture deadline', () => {
     for (const [i, value] of bad.entries()) {
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0;
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_status: null });
       const session = await checkout(i % 2 ? 'gold' : 'silver');
       stripeAuthorizes(session, `pi_bad_${i}`, cardCharge(`ch_bad_${i}`, value));
       assert.equal((await completed(session, `pi_bad_${i}`)).status, 200, `value ${String(value)}`);
@@ -402,7 +402,7 @@ describe('missing-column fallback runs only for a genuinely missing capture_befo
 
     for (const t of Object.keys(db)) db[t].length = 0;
     sessions.length = 0; authorizationUpdateAttempts = 0;
-    db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_status: null });
+    db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_status: null });
     assert.equal(await attempt({ code: '42703', message: 'column "capture_before_backup" of relation "payment_authorizations" does not exist' }), 500);
     assert.equal(auths()[0].status, 'pending');
     assert.equal(authorizationUpdateAttempts, 1);
@@ -416,7 +416,7 @@ describe('missing-column fallback runs only for a genuinely missing capture_befo
     for (const error of errors) {
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; authorizationUpdateAttempts = 0;
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_status: null });
       assert.equal(await attempt(error), 500, error.code);
       assert.equal(auths()[0].status, 'pending', error.code);
       assert.equal(authorizationUpdateAttempts, 1, `${error.code}: no retry`);
@@ -438,7 +438,7 @@ describe('missing-column fallback runs only for a genuinely missing capture_befo
     for (const error of errors) {
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; authorizationUpdateAttempts = 0;
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_status: null });
       assert.equal(await attempt(error), 500, error.code);
       assert.equal(auths()[0].status, 'pending', error.code);
       assert.equal(authorizationUpdateAttempts, 1, `${error.code}: no retry`);

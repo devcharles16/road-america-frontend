@@ -228,6 +228,8 @@ export default function HomeQuoteForm() {
       // customer is not asked to resubmit (the quote already exists).
       fetch(`${API_BASE_URL}/api/notifications/new-quote`, {
         method: "POST",
+        // Sent even if the customer closes the page right after submitting.
+        keepalive: true,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           firstName: form.firstName,

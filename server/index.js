@@ -23,6 +23,9 @@ import { createAuthorizationReconciler } from "./payments/authorizationReconcile
 import { createAuthorizationAlerts } from "./payments/authorizationAlerts.js";
 import { createCorsOptions } from "./utils/corsOrigins.js";
 import adminVisionProjectsRouter from "./routes/adminVisionProjectsRouter.js";
+import quoteStatusRouter from "./routes/quoteStatusRouter.js";
+import journeyRouter from "./routes/journeyRouter.js";
+import adminJourneyMetricsRouter from "./routes/adminJourneyMetricsRouter.js";
 
 dotenv.config();
 
@@ -94,6 +97,14 @@ app.get("/api/health", (_req, res) => {
 
 // POST /api/notifications/new-quote (limited to a just-saved quote; see the router).
 app.use("/api/notifications", quoteNotificationsRouter);
+
+// POST /api/quote-status: the quote confirmation screen's read-only status
+// check, authorized by the status token issued with the saved quote.
+app.use("/api/quote-status", quoteStatusRouter);
+
+// POST /api/journey/events: customer-journey analytics beacons from the
+// confirmation screen (status-token authorized; always answers 204).
+app.use("/api/journey", journeyRouter);
 
 // Blog: public /api/blog routes and admin-only /api/admin/blog routes (incl. image upload).
 app.use("/api", blogRouter);
@@ -171,6 +182,8 @@ app.post("/api/admin/users", requireAuth, requireRole("admin"), async (req, res)
 });
 // Admin-only Vision & Projects (private business plan and project backlog).
 app.use("/api/admin/vision-projects", requireAuth, requireRole("admin"), adminVisionProjectsRouter);
+// Admin-only Customer Journey & Conversion report (aggregates only).
+app.use("/api/admin/journey-metrics", requireAuth, requireRole("admin"), adminJourneyMetricsRouter);
 
 app.use((req, _res, next) => {
   if (req.path.includes("my-shipments")) {

@@ -4,9 +4,11 @@ import SEO from "../components/SEO";
 import { API_BASE_URL } from "../config/api";
 import {
   createQuote,
+  type QuoteCreated,
   type RunningCondition,
   type TransportType,
 } from "../services/shipmentsService";
+import InlineQuoteConfirmation from "../components/quote-confirmation/InlineQuoteConfirmation";
 import { getCatalogMakes, fetchNhtsaModels, getVehicleYears } from "../services/nhtsaService";
 import { rankSuggestions } from "../services/vehicleSearch";
 import { isKnownMakeOrAlias } from "../services/vehicleCatalog";
@@ -64,6 +66,7 @@ const QuotePageAB = () => {
   const [form, setForm] = useState<QuoteFormState>(defaultForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdQuote, setCreatedQuote] = useState<QuoteCreated | null>(null);
 
   // Data fetching state for Make/Model
   const [years, setYears] = useState<string[]>([]);
@@ -169,6 +172,7 @@ const QuotePageAB = () => {
         vehicleHeightMod: form.vehicleHeightMod as any,
         captchaToken,
       });
+      setCreatedQuote(created);
       // Meta Lead: only after the backend saved the quote; never throws.
       trackQuoteLead(created.referenceId);
 
@@ -177,6 +181,8 @@ const QuotePageAB = () => {
 
       fetch(`${API_BASE_URL}/api/notifications/new-quote`, {
         method: "POST",
+        // Sent even if the customer closes the page right after submitting.
+        keepalive: true,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           firstName: form.firstName,
@@ -744,11 +750,15 @@ const QuotePageAB = () => {
             <h2 className="text-4xl font-bold mb-4">Thank You!</h2>
             <p className="text-xl text-text-primary mb-6">Your request has been received.</p>
             
-            <div className="bg-[#172B3D]/5 border border-[#172B3D]/10 p-6 rounded-2xl max-w-sm w-full">
-               <p className="text-lg font-medium flex items-center justify-center gap-2">
-                 📱 Watch for a text message shortly.
-               </p>
-            </div>
+            {createdQuote ? (
+              <InlineQuoteConfirmation quote={createdQuote} />
+            ) : (
+              <div className="bg-[#172B3D]/5 border border-[#172B3D]/10 p-6 rounded-2xl max-w-sm w-full">
+                 <p className="text-lg font-medium flex items-center justify-center gap-2">
+                   📱 Watch for a text message shortly.
+                 </p>
+              </div>
+            )}
 
             <Link to="/" className="mt-10 text-text-muted hover:text-text-primary transition underline underline-offset-4">
               Return to Homepage

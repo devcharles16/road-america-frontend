@@ -1,6 +1,31 @@
 import express from 'express';
 import supabase from '../supabaseClient.js';
 import { generateBookingUrls } from '../utils/bookingLinks.js';
+import {
+  APPROVED_PRICING_STATUS,
+  PRICING_INCOMPLETE_STATUS,
+  eligiblePackages,
+  goldOnlyCompletenessEnabled,
+  isGoldOnlyDelivery,
+  pricingHoldReason,
+  pricingComplete as isPricingComplete,
+} from '../utils/quoteEligibility.js';
+import { recordJourneyEvent } from '../utils/journeyEvents.js';
+
+// Manual-market hold (quoteEligibility.js pricingHoldReason): the sync's
+// response value and the analytics outcome for each reason.
+const HELD_FOR_REVIEW = Object.freeze({
+  usvi: 'usvi_pricing_unverified',
+  puerto_rico: 'puerto_rico_pricing_unverified',
+  hawaii: 'hawaii_pricing_unverified',
+  unrecognized_location: 'location_unrecognized',
+});
+const HOLD_EVENT_KIND = Object.freeze({
+  usvi: 'usvi_hold',
+  puerto_rico: 'puerto_rico_hold',
+  hawaii: 'hawaii_hold',
+  unrecognized_location: 'location_hold',
+});
 import { getStripeClient, isAmbiguousStripeError } from '../utils/stripeClient.js';
 import { checkCaptureReadiness, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
 import { beginCaptureUnlessCanceled, getLatestAuthorization, markCaptured, markCaptureFailed, markCaptureUncertain } from '../utils/paymentAuthorizations.js';
@@ -69,11 +94,14 @@ router.post('/hubspot-pricing', requireWebhookSecret, async (req, res) => {
 
     const { data: quote, error: fetchErr } = await supabase
       .from('quotes')
-      .select('id, reference_id, pricing_synced_at, pricing_status')
+      // pickup_state and delivery_state: both needed by the manual-market hold.
+      .select('id, reference_id, pricing_synced_at, pricing_status, pickup_state, delivery_state, gold_total_price, silver_total_price, silver_paid_to_ra, silver_paid_to_carrier')
       .eq('reference_id', quoteNumber)
       .maybeSingle();
     if (fetchErr) throw fetchErr;
     if (!quote) return res.status(404).json({ error: 'No quote matches that reference.' });
+
+    const goldOnly = isGoldOnlyDelivery(quote.delivery_state);
 
     // Reject stale/duplicate/out-of-order automation runs: only apply this
     // update if it is strictly newer than whatever we last applied for this
@@ -83,14 +111,14 @@ router.post('/hubspot-pricing', requireWebhookSecret, async (req, res) => {
     // that's the whole point of this guard.
     if (quote.pricing_synced_at && new Date(quote.pricing_synced_at).getTime() >= lastModified.getTime()) {
       // Still safe to hand back booking URLs on a duplicate, but only if
-      // the quote is ALREADY approved from whatever sync actually applied
-      // this pricing_synced_at value. The signed link encodes no pricing
-      // data (see bookingLinks.js) — regenerating it here trusts nothing
-      // from this (possibly stale) request body, only the quote's current,
-      // already-safely-set pricing_status. Never generated for anything
-      // other than a currently-approved quote.
-      const alreadyApproved = safe(quote.pricing_status).toLowerCase() === 'approved';
-      const bookingUrls = alreadyApproved ? generateBookingUrls(quote.reference_id) : {};
+      // the quote is ALREADY approved, with complete pricing, from whatever
+      // sync actually applied this pricing_synced_at value (the same rule
+      // the booking routes use: eligiblePackages). The signed link encodes
+      // no pricing data (see bookingLinks.js) — regenerating it here trusts
+      // nothing from this (possibly stale) request body. Never generated for
+      // anything other than a currently-approved quote.
+      const alreadyApproved = eligiblePackages(quote).length > 0;
+      const bookingUrls = alreadyApproved ? bookingLinkFields(quote.reference_id, goldOnly) : {};
       return res.status(200).json({ ok: true, applied: false, reason: 'stale_or_duplicate', ...bookingUrls });
     }
 
@@ -101,7 +129,12 @@ router.post('/hubspot-pricing', requireWebhookSecret, async (req, res) => {
     const silverTotal = toNumberOrNull(body.silver_package__total_price);
     const silverToRa = toNumberOrNull(body.silver_package__paid_to_ra);
     const silverToCarrier = toNumberOrNull(body.silver_package__paid_to_carrier);
-    const pricingComplete = goldTotal != null && silverTotal != null && silverToRa != null && silverToCarrier != null;
+    // Every value must be a positive number. A Gold-only quote needs only the
+    // Gold total when PRICING_GOLD_ONLY_COMPLETENESS is on (see quoteEligibility.js).
+    const pricingComplete = isPricingComplete(
+      { goldTotal, silverTotal, silverToRa, silverToCarrier },
+      { goldOnly, goldOnlyNeedsGoldOnly: goldOnlyCompletenessEnabled() },
+    );
 
     const bookable = isApproved && pricingComplete;
 
@@ -115,11 +148,32 @@ router.post('/hubspot-pricing', requireWebhookSecret, async (req, res) => {
       // says Approved, or if the pricing fields aren't all valid yet — this
       // table has no other place that ever sets pricing_status, so there's
       // no other path by which eligibility could be silently restored.
-      pricing_status: bookable ? 'approved' : (cdStatusRaw || 'review_required'),
+      // Approved-but-incomplete gets its own status, never HubSpot's raw
+      // value, so it can't be read as an approval anywhere.
+      pricing_status: bookable
+        ? APPROVED_PRICING_STATUS
+        : (isApproved ? PRICING_INCOMPLETE_STATUS : (cdStatusRaw || 'review_required')),
     };
 
     const { error: updateErr } = await supabase.from('quotes').update(update).eq('id', quote.id);
     if (updateErr) throw updateErr;
+
+    // Manual-market pricing safeguard (USVI, Puerto Rico, Hawaii, or a missing
+    // or unrecognized state): the approval and prices are stored exactly as
+    // received, but no booking links are returned, so neither the quote email
+    // nor online booking can use an unverified amount. Staff quote these manually.
+    const holdReason = bookable ? pricingHoldReason(quote) : null;
+    const marketHold = holdReason !== null;
+
+    // Journey analytics: first approval, or first review/incomplete outcome
+    // (each recorded once per quote; never awaited).
+    if (marketHold) {
+      void recordJourneyEvent(quote.reference_id, 'pricing_review', { detail: { kind: HOLD_EVENT_KIND[holdReason] } });
+    } else if (bookable) {
+      void recordJourneyEvent(quote.reference_id, 'pricing_approved', { detail: { gold_only: goldOnly } });
+    } else {
+      void recordJourneyEvent(quote.reference_id, 'pricing_review', { detail: { kind: isApproved ? 'incomplete' : 'review' } });
+    }
 
     if (isApproved && !pricingComplete) {
       // Recorded as not-bookable above, but this combination (Approved +
@@ -133,13 +187,30 @@ router.post('/hubspot-pricing', requireWebhookSecret, async (req, res) => {
       });
     }
 
-    const bookingUrls = bookable ? generateBookingUrls(quote.reference_id) : {};
+    if (marketHold) {
+      return res.status(200).json({ ok: true, applied: true, pricingStatus: update.pricing_status, heldForReview: HELD_FOR_REVIEW[holdReason] });
+    }
+    const bookingUrls = bookable ? bookingLinkFields(quote.reference_id, goldOnly) : {};
     return res.status(200).json({ ok: true, applied: true, pricingStatus: update.pricing_status, ...bookingUrls });
   } catch (err) {
     console.error('HubSpot pricing sync error', err);
     return res.status(500).json({ error: 'Unable to process pricing sync.' });
   }
 });
+
+// Booking-link fields returned to the Zap. Both URLs are always returned for
+// an approved quote, because the HubSpot "Approved Quote Email" workflow only
+// enrolls a ticket once both are written. For a Gold-only quote the Silver
+// link still opens the booking page, which refuses Silver server-side and
+// points the customer to Gold. goldOnly and eligiblePackages let the Zap and
+// the email template show Gold only.
+function bookingLinkFields(referenceId, goldOnly) {
+  return {
+    ...generateBookingUrls(referenceId, undefined, { source: 'email' }),
+    goldOnly,
+    eligiblePackages: goldOnly ? ['gold'] : ['silver', 'gold'],
+  };
+}
 
 // Maps a row's current status, when beginCapture() found nothing to
 // claim, to one of this endpoint's distinguished outcomes.
@@ -289,6 +360,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
         // expired or was canceled) — no ambiguity, no need to check again.
         const reason = captureErr.message || 'Stripe rejected the capture request.';
         await markCaptureFailed(claimed.id, reason);
+        void recordJourneyEvent(referenceId, 'payment_failed', { detail: { stage: 'capture' }, dedupeSuffix: `capture:${claimed.id}` });
         await releaseIfHoldCanceled(stripe, claimed.stripe_payment_intent_id, referenceId);
         await finalizeCaptureOutcome(referenceId, { ticketId, result: 'capture_failed', error: reason });
         return captureResponse(res, 'capture_failed', { detail: reason });
@@ -311,6 +383,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
         const capturedAt = new Date();
         const capturedAmountCents = resolved.amount_received ?? claimed.amount_cents;
         await markCaptured(claimed.id, { capturedAmountCents, capturedAt: capturedAt.toISOString() });
+        void recordJourneyEvent(referenceId, 'payment_captured', { detail: { amount_cents: capturedAmountCents } });
         await finalizeCaptureOutcome(referenceId, { ticketId, result: 'captured', amountCents: capturedAmountCents, capturedAt });
         return captureResponse(res, 'captured', { amountCents: capturedAmountCents, capturedAt });
       }
@@ -321,6 +394,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
       // of this one.
       const reason = `Capture attempt was ambiguous (${captureErr.message}); retrieve confirmed it was not captured (PaymentIntent status "${resolved.status}").`;
       await markCaptureFailed(claimed.id, reason);
+      void recordJourneyEvent(referenceId, 'payment_failed', { detail: { stage: 'capture' }, dedupeSuffix: `capture:${claimed.id}` });
       if (resolved.status === 'canceled') await releaseBookingAfterAuthorizationLoss(referenceId);
       await finalizeCaptureOutcome(referenceId, { ticketId, result: 'capture_failed', error: 'Capture did not go through. Contact support before retrying.' });
       return captureResponse(res, 'capture_failed', { detail: reason });
@@ -330,6 +404,7 @@ router.post('/hubspot-capture-request', requireCaptureWebhookSecret, async (req,
       const capturedAt = new Date();
       const capturedAmountCents = captureResult.amount_received ?? claimed.amount_cents;
       await markCaptured(claimed.id, { capturedAmountCents, capturedAt: capturedAt.toISOString() });
+      void recordJourneyEvent(referenceId, 'payment_captured', { detail: { amount_cents: capturedAmountCents } });
       await finalizeCaptureOutcome(referenceId, { ticketId, result: 'captured', amountCents: capturedAmountCents, capturedAt });
       return captureResponse(res, 'captured', { amountCents: capturedAmountCents, capturedAt });
     }
@@ -384,6 +459,8 @@ router.post('/hubspot-cancellation-request', requireCancellationWebhookSecret, a
 
   try {
     const { httpStatus, body } = await processCancellationRequest({ referenceId, ticketId });
+    // Journey analytics: once per quote, when the cancellation is completed.
+    if (httpStatus === 200 && body?.cancellationStatus === 'completed') void recordJourneyEvent(referenceId, 'booking_canceled');
     return res.status(httpStatus).json(body);
   } catch (err) {
     console.error(`HubSpot cancellation request error for ${referenceId}:`, err);

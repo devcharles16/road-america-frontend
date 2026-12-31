@@ -55,5 +55,11 @@ export const trackingLimiter = createRateLimiter({ name: "tracking", windowMs: T
 export const bookingEmailLookupLimiter = createRateLimiter({ name: "booking-email-lookup", windowMs: TEN_MINUTES, max: 20, keyFn: bookingKey });
 // Booking-link (token) endpoints, including payment-status polling.
 export const bookingTokenLimiter = createRateLimiter({ name: "booking-token", windowMs: TEN_MINUTES, max: 120, keyFn: bookingKey });
+// Quote confirmation-screen status checks. The screen polls at most about 80
+// times per quote (5 s, then 10 s, stopping at 10 minutes); this allows a
+// couple of quotes from one address without blocking a real customer.
+export const quoteStatusLimiter = createRateLimiter({ name: "quote-status", windowMs: TEN_MINUTES, max: 200, keyFn: bookingKey });
+// Customer-journey analytics beacons from the confirmation screen and booking page.
+export const journeyEventLimiter = createRateLimiter({ name: "journey-events", windowMs: TEN_MINUTES, max: 120, keyFn: bookingKey });
 // Quote notification trigger (one legitimate call per quote).
 export const quoteNotificationLimiter = createRateLimiter({ name: "quote-notification", windowMs: TEN_MINUTES, max: 10 });

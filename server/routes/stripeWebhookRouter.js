@@ -30,6 +30,7 @@ import { readCaptureBefore } from '../utils/captureDeadline.js';
 import { isExpiryCancellationReason } from '../utils/authorizationExpiry.js';
 import { reportUntrackedHold } from '../payments/untrackedHoldReports.js';
 import { resolveAuthorizationTerms, releaseBookingAfterAuthorizationLoss } from '../utils/bookingTerms.js';
+import { recordJourneyEvent } from '../utils/journeyEvents.js';
 import {
   getCancellationRequest,
   claimAuthorizationForRelease,
@@ -118,6 +119,12 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       // (or a canceled PaymentIntent) ends a pending attempt.
       case 'payment_intent.payment_failed': {
         const paymentIntent = event.data.object;
+        // Journey analytics: each failed attempt once (Stripe may redeliver the event).
+        void recordJourneyEvent(String(paymentIntent.metadata?.reference_id || ''), 'payment_failed', {
+          pkg: paymentIntent.metadata?.package,
+          detail: { stage: 'checkout' },
+          dedupeSuffix: `checkout:${event.id}`,
+        });
         const existing = await getAuthorizationByPaymentIntent(paymentIntent.id);
         if (!existing) {
           // Usual for a first decline: the row is keyed by Checkout Session and
@@ -354,6 +361,10 @@ export async function handleCheckoutSessionCompleted(session, { stripe = getStri
   // Employee-facing HubSpot display of the card hold. Never
   // throws — see syncCardHoldStatusToHubspot. (Reconciliation leaves this to its HubSpot pass.)
   if (!reconciliation) await syncCardHoldStatusToHubspot(referenceId, 'Authorized');
+  // Journey analytics (once per quote; never awaited). An authorization
+  // completes the booking; it is not collected revenue (see payment_captured).
+  void recordJourneyEvent(referenceId, 'payment_authorized', { pkg: session.metadata?.package, detail: { amount_cents: paymentIntent.amount } });
+  void recordJourneyEvent(referenceId, 'booking_completed', { pkg: session.metadata?.package });
   return 'authorized';
 }
 

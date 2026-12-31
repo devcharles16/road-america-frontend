@@ -205,7 +205,7 @@ beforeEach(() => {
   for (const t of Object.keys(db)) db[t].length = 0;
   sdkCalls.length = 0; sessions.clear(); pis.clear(); hubspot.length = 0;
   failNextAuthorizationInsert = null; nextCaptureError = null;
-  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null, website_tracking_status: null });
+  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null, website_tracking_status: null });
 });
 
 describe('production callers through the real restricted facade', () => {
