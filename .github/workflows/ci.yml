@@ -25,6 +25,10 @@ jobs:
         run: npx tsc -b
       - name: Security tests (browser data access, database lockdown, exposure monitor logic)
         run: npm run test:security
+        env:
+          # Confidential pricing-guard values (tests/security/noDownstreamPricing.test.mjs).
+          # Empty for pull requests from forks, where that one check is skipped.
+          PRICING_GUARD_PATTERNS: ${{ secrets.PRICING_GUARD_PATTERNS }}
       - name: Auth tests
         run: npm run test:auth
       - name: Blog tests
