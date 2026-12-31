@@ -84,6 +84,11 @@
   $('message').append(' ',a);
  }
  const money = v => {const n=Number(String(v??'').replace(/[$,]/g,''));return Number.isFinite(n)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n):'Contact us';};
+ // Display labels only (stored values unchanged). Same wording as the quote form's
+ // options and the quote emails (server/notifications/adminAlerts.js formatPickupWindow).
+ const PICKUP_WINDOW_LABELS = {asap_1_3:'ASAP (1–3 days)',this_week:'This week',next_1_2_weeks:'Next 1–2 weeks',flexible:'Flexible / No rush'};
+ const pickupWindowLabel = v => {const k=String(v??'').trim();return PICKUP_WINDOW_LABELS[k]||k||'To be confirmed';};
+ const transportLabel = v => {const s=String(v??'').trim();const l=s.toLowerCase();return l.startsWith('open')?'Open carrier':l.startsWith('encl')?'Enclosed carrier':s||'—';};
 
  function showBrokerFeeNote() {
   $('brokerFeeNote').textContent = `Road America's broker fee is included in the ${pkg === 'silver' ? 'amount payable to Road America' : 'all-inclusive amount'}, not an additional charge. It is based on your route mileage. If you cancel after a carrier assignment is confirmed, our team calculates the broker fee for your shipment and refunds the rest, as described in our Terms.`;
@@ -99,7 +104,7 @@
   el.textContent = text; el.style.display = 'block';
  }
  function showBooking(data) {
-  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=data.transport||'—';$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=data.pickupWindow||'To be confirmed';
+  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=transportLabel(data.transport);$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=pickupWindowLabel(data.pickupWindow);
   $('packageName').textContent=pkg==='silver'?'Silver Cash Discount':'Gold All-Inclusive';$('packageDescription').textContent=pkg==='silver'?'Pay the carrier balance directly at delivery.':'All-inclusive booking with no carrier balance at delivery.';
   $('selection').classList.add(pkg);$('total').textContent=money(data.total);$('fee').textContent=money(data.fee);$('carrier').textContent=money(data.carrier);
   $('feeLabel').textContent=pkg==='silver'?'Payable to Road America':'All-inclusive amount';$('highlightLabel').textContent=pkg==='silver'?'Payable to Road America (authorized at booking)':'All-inclusive amount (authorized at booking)';showBrokerFeeNote();showRenewal(data);displayedAmountCents=Math.round(Number(data.fee)*100);$('highlightAmount').textContent=money(data.fee);

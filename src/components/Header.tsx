@@ -49,10 +49,14 @@ const Header = () => {
       <div className="mx-auto max-w-7xl px-4 py-4 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex shrink-0 items-center gap-3">
+          {/* Fixed box: if the image cannot load, its alt text stays inside
+              it instead of widening the header (and the page) on phones. */}
           <img
             src="/logo.png"
             alt="Road America Auto Transport"
-            className="h-10 w-auto object-contain"
+            width={49}
+            height={40}
+            className="h-10 w-[49px] shrink-0 overflow-hidden object-contain"
           />
           <span className="text-sm md:text-xl font-bold tracking-wide text-text-primary whitespace-nowrap">
             Road America Auto Transport

@@ -195,6 +195,7 @@ function WaitingScreen({ quote, status, headingId, onClose, announce }: { quote:
         <h2 id={headingId} tabIndex={-1} className="rqx-title">We’re preparing your quote</h2>
         <p className="rqx-subroute"><RouteText pickup={status?.pickup} delivery={status?.delivery} /></p>
         <p className="rqx-meta"><Meta status={status} /></p>
+        <p className="rqx-ref">Reference {quote.referenceId}</p>
         <div className="rqx-status">
           <span className="rqx-status__est"><span className="rqx-spinner" aria-hidden="true" />{extended ? EXTENDED_ESTIMATE : USUAL_ESTIMATE}</span>
           <span className="rqx-status__time" aria-hidden="true">{formatElapsed(elapsed)} elapsed</span>
@@ -202,7 +203,6 @@ function WaitingScreen({ quote, status, headingId, onClose, announce }: { quote:
         <p className="rqx-reassure"><span key={stage}>{message}</span></p>
         <div className="rqx-info"><Envelope /><span>We’ll email your quote even if you close this window.</span></div>
         <button type="button" className="rqx-btn-outline" onClick={onClose}>{WAITING_CLOSE_LABEL}</button>
-        <p className="rqx-ref">Reference {quote.referenceId}</p>
       </main>
     </div>
   );
@@ -327,6 +327,7 @@ function StateScreen({ quote, screen, status, headingId, checking, onRetry, onCl
         <h2 id={headingId} tabIndex={-1} className="rqx-title">{copy.heading.replace(/\.$/, "")}</h2>
         {status?.pickup && status?.delivery && <p className="rqx-subroute"><RouteText pickup={status.pickup} delivery={status.delivery} /></p>}
         {status && <p className="rqx-meta"><Meta status={status} /></p>}
+        <p className="rqx-ref">Reference {quote.referenceId}</p>
         {copy.body.map((line) => <p key={line} className="rqx-body">{line}</p>)}
         {primary.map((a: Action) => (
           <a key={a.label} href={a.href} className="rqx-btn-solid" onClick={() => (booked ? onContinueClick?.() : undefined)}>{a.label}<Arrow className="rqx-arrow" /></a>
@@ -342,7 +343,6 @@ function StateScreen({ quote, screen, status, headingId, checking, onRetry, onCl
         <button type="button" className="rqx-btn-outline" onClick={onClose}>Close</button>
         {secondary.map((a: Action) => <a key={a.label} href={a.href} className="rqx-link">{a.label}</a>)}
         {secondary.length === 0 && screen !== "booked" && !copy.body.some((l) => l.includes(CONTACT_PHONE)) && <a href={CONTACT_PHONE_HREF} className="rqx-link">Questions? Call {CONTACT_PHONE}</a>}
-        <p className="rqx-ref">Reference {quote.referenceId}</p>
       </main>
     </div>
   );

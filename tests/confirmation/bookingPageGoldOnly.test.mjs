@@ -113,3 +113,27 @@ test('mainland booking page keeps the full Silver/Gold breakdown', async () => {
   for (const id of ['total', 'fee', 'carrier']) assert.notEqual($(id).closest('.price-row').style.display, 'none', id);
   assert.notEqual($('brokerFeeNote').style.display, 'none');
 });
+
+// Customer-facing labels for stored values (display only; the stored values are unchanged).
+async function shownLabels(transport, pickupWindow) {
+  const { $ } = load('https://www.example.test/book/gold?token=abc.def', (path) => {
+    if (path === '/book/api/lookup-by-token') return [200, { ...LOOKUP, delivery: 'Tampa, FL', goldOnly: false, eligiblePackages: ['silver', 'gold'], transport, pickupWindow }];
+    if (path === '/book/api/booking-details-by-token') return [200, { details: null, confirmedPackage: null }];
+    return [200, {}];
+  });
+  await sleep(50);
+  return [$('transport').textContent, $('window').textContent];
+}
+
+test('booking summary shows friendly transport and pickup window labels, never raw values', async () => {
+  assert.deepEqual(await shownLabels('open', 'asap_1_3'), ['Open carrier', 'ASAP (1–3 days)']);
+  assert.deepEqual(await shownLabels('enclosed', 'this_week'), ['Enclosed carrier', 'This week']);
+  assert.deepEqual(await shownLabels('Open', 'next_1_2_weeks'), ['Open carrier', 'Next 1–2 weeks']);
+  assert.deepEqual(await shownLabels('Open transport', 'flexible'), ['Open carrier', 'Flexible / No rush']);
+});
+
+test('booking summary: missing values keep their existing placeholders; an unknown value is shown as given', async () => {
+  assert.deepEqual(await shownLabels('', ''), ['—', 'To be confirmed']);
+  assert.deepEqual(await shownLabels(null, null), ['—', 'To be confirmed']);
+  assert.deepEqual(await shownLabels('Flatbed', 'Soon'), ['Flatbed', 'Soon']);
+});
