@@ -38,7 +38,15 @@ function privatePatterns() {
   const local = path.join(root, 'tests', 'security', 'pricing-guard.local.json');
   if (!raw && fs.existsSync(local)) raw = fs.readFileSync(local, 'utf8');
   if (!raw) return null;
-  return JSON.parse(raw).map(([source, what]) => [new RegExp(source), String(what)]);
+  // Never echo the configured values: JSON and RegExp error messages quote
+  // their input, and CI masks only the whole secret, not fragments of it.
+  let list;
+  try { list = JSON.parse(raw); } catch { throw new Error('PRICING_GUARD_PATTERNS is not valid JSON (value not shown).'); }
+  if (!Array.isArray(list) || list.length === 0) throw new Error('PRICING_GUARD_PATTERNS must be a non-empty JSON array (value not shown).');
+  return list.map((entry, i) => {
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string') throw new Error(`PRICING_GUARD_PATTERNS entry ${i + 1} is not a [pattern, description] pair (value not shown).`);
+    try { return [new RegExp(entry[0]), String(entry[1] ?? `pattern ${i + 1}`)]; } catch { throw new Error(`PRICING_GUARD_PATTERNS entry ${i + 1} is not a valid regular expression (value not shown).`); }
+  });
 }
 
 function offendersFor(patterns) {
