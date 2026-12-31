@@ -261,7 +261,7 @@ beforeEach(() => {
   stripeCalls.length = 0; hubspot.length = 0;
   holdFirstCreateForConcurrency = false; releaseHeldCreate = null;
   retrieveFails = false; beforeCreate = null; withoutMismatchIndex = false;
-  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null, website_tracking_status: null });
+  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null, website_tracking_status: null });
 });
 
 // ---------- 1. expiry classification (webhook) ----------
@@ -313,7 +313,7 @@ describe('Phase 2B: Stripe cancellation reasons in the webhook', () => {
     for (const reason of ['duplicate', 'abandoned', 'fraudulent']) {
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; idempotency.clear(); pis.clear();
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
       await readyBooking('gold');
       await startCheckout();
       await authorize('cs_1', `pi_${reason}`);
@@ -736,7 +736,7 @@ describe('Phase 2B: declined payment attempts', () => {
       for (const order of [['expired', 'canceled'], ['canceled', 'expired']]) {
         for (const t of Object.keys(db)) db[t].length = 0;
         sessions.length = 0; idempotency.clear(); pis.clear(); hubspot.length = 0;
-        db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+        db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
         await readyBooking('gold');
         await startCheckout();
         const pi = piFor('cs_1');
@@ -852,7 +852,7 @@ describe('Phase 2B: declined payment attempts', () => {
       // A duplicate delivery of a recorded authorization is not reported.
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; idempotency.clear(); pis.clear(); logged.length = 0;
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
       await readyBooking('gold');
       await startCheckout();
       await customerSucceeds('cs_1');
@@ -1047,7 +1047,7 @@ describe('Phase 2B: amount mismatch', () => {
       // And with no PaymentIntent anywhere: blocked and logged.
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; idempotency.clear(); pis.clear(); logged.length = 0;
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
       const row2 = await mismatchedBooking('gold');
       row2.stripe_payment_intent_id = null; sessions[0].payment_intent = null;
       const blocked = await startCheckout();
@@ -1081,7 +1081,7 @@ describe('Phase 2B: amount mismatch', () => {
       // A cancellation that has claimed a mismatched row is not overridden by an expiry event.
       for (const t of Object.keys(db)) db[t].length = 0;
       sessions.length = 0; idempotency.clear(); pis.clear();
-      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+      db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
       const row2 = await mismatchedBooking('silver');
       row2.status = 'canceling';
       const pi2 = pis.get('pi_cs_1'); pi2.status = 'canceled'; pi2.cancellation_reason = 'requested_by_customer';

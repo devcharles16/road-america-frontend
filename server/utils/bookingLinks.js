@@ -84,11 +84,16 @@ export function verifyBookingToken(token) {
  * link is authorized to view/act on this specific quote," independent of
  * which package the customer ultimately picks.
  */
-export function generateBookingUrls(referenceId, ttlSeconds = DEFAULT_TTL_SECONDS) {
+//
+// `source` ('email' | 'web'), when given, is added as &src= so journey
+// analytics can tell which channel a booking came from. It is a label only:
+// it is not part of the signed token and grants nothing.
+export function generateBookingUrls(referenceId, ttlSeconds = DEFAULT_TTL_SECONDS, { source } = {}) {
   const baseUrl = process.env.BOOKING_SITE_URL || "https://www.roadamericatransport.com";
   const token = generateBookingToken(referenceId, ttlSeconds);
+  const src = source === "email" || source === "web" ? `&src=${source}` : "";
   return {
-    goldBookingUrl: `${baseUrl}/book/gold?token=${token}`,
-    silverBookingUrl: `${baseUrl}/book/silver?token=${token}`,
+    goldBookingUrl: `${baseUrl}/book/gold?token=${token}${src}`,
+    silverBookingUrl: `${baseUrl}/book/silver?token=${token}${src}`,
   };
 }

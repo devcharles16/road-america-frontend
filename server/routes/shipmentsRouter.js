@@ -8,6 +8,9 @@ import {
 } from "../notifications/adminAlerts.js";
 import { resolveMaterialChangeReview } from "../utils/bookingDetails.js";
 import { notifyShipmentStatusChange } from "../notifications/shipmentStatusNotifications.js";
+import { generateStatusToken, confirmationPricesDisabled } from "../utils/quoteStatusToken.js";
+import { recordJourneyEvent, sanitizeAttribution, deviceClass } from "../utils/journeyEvents.js";
+import { isGoldOnlyDelivery } from "../utils/quoteEligibility.js";
 
 
 const router = express.Router();
@@ -195,16 +198,37 @@ router.post("/quotes", async (req, res) => {
     const { data, error } = await supabase
       .from("quotes")
       .insert(payload)
-      .select("*")
+      .select("reference_id")
       .single();
 
     if (error) throw error;
 
-    // Return camelCase-ish for frontend convenience
+    // The confirmation screen's status token (see routes/quoteStatusRouter.js).
+    // Optional: if it can't be issued, the quote is still saved and the screen
+    // falls back to "we'll email your quote".
+    let statusToken = null;
+    try {
+      if (!confirmationPricesDisabled()) statusToken = generateStatusToken(data.reference_id);
+    } catch (tokenErr) {
+      console.error("Quote status token could not be issued:", tokenErr?.message || tokenErr);
+    }
+
+    // Journey analytics (never awaited, never fails the request). Attribution
+    // is the browser's first-touch record, reduced to allow-listed fields.
+    void recordJourneyEvent(data.reference_id, "quote_submitted", {
+      device: deviceClass(req.get("user-agent")),
+      detail: {
+        ...sanitizeAttribution(input.attribution),
+        transport_type: input.transportType,
+        gold_only: isGoldOnlyDelivery(input.deliveryState),
+      },
+    });
+
+    // Only what the quote forms use. The saved row (internal id, contact
+    // details, pricing columns) is not echoed back to the browser.
     return res.status(201).json({
-      id: data.id,
       referenceId: data.reference_id,
-      ...data,
+      statusToken,
     });
   } catch (err) {
     console.error("Quote creation error:", err);

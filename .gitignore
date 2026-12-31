@@ -27,3 +27,5 @@ dist-ssr/
 *.njsproj
 *.sln
 *.sw?
+# Confidential pricing-guard values (see tests/security/noDownstreamPricing.test.mjs)
+tests/security/pricing-guard.local.json

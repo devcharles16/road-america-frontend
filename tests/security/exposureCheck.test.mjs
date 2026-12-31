@@ -32,13 +32,13 @@ test('row-protected tables: denied or zero visible rows ok; visible rows exposed
   assert.equal(isExposed(200, '0-292/293'), true);
 });
 
-test('all 14 private tables use the strict (locked) check', () => {
+test('all 15 private tables use the strict (locked) check', () => {
   assert.deepEqual([...LOCKED].sort(), [
     'booking_audit_log', 'booking_cancellations', 'booking_details', 'booking_selections', 'business_inquiries',
-    'customer_notification_preferences', 'payment_authorizations', 'profiles', 'quotes',
+    'customer_notification_preferences', 'journey_events', 'payment_authorizations', 'profiles', 'quotes',
     'ra_project_history', 'ra_projects', 'ra_vision', 'ra_vision_history', 'shipments',
   ]);
-  assert.equal(TABLES.length, 14);
+  assert.equal(TABLES.length, 15);
 });
 
 function runScript(env) {

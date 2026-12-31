@@ -33,6 +33,8 @@ jobs:
         run: npm run test:vehicles
       - name: Vision & Projects database tests (PGlite; no private data)
         run: npm run test:vision-db
+      - name: Quote confirmation screen tests (jsdom; no network)
+        run: npm run test:confirmation
 
   backend:
     runs-on: ubuntu-latest

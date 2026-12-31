@@ -1,5 +1,6 @@
 import LiveShipmentsCard from "../components/admin/LiveShipmentsCard";
 import VisionProjectsSummaryCard from "../components/admin/VisionProjectsSummaryCard";
+import JourneySummaryCard from "../components/admin/JourneySummaryCard";
 import { useAuth } from "../context/AuthContext";
 
 // src/pages/AdminDashboardPage.tsx
@@ -160,6 +161,7 @@ export default function AdminDashboardPage() {
 
       {/* Vision & Projects (admins only) */}
       {role === "admin" && <VisionProjectsSummaryCard />}
+      {role === "admin" && <JourneySummaryCard />}
 
       {/* Charts row */}
       <section className="grid gap-4 md:grid-cols-2">

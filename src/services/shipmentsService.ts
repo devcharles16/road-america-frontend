@@ -14,6 +14,7 @@
 import { API_BASE_URL } from "../config/api";
 import { supabase } from "../lib/supabaseClient"; // ✅ customer session token lives here
 import { getAccessTokenOrThrow } from "./apiClient"; // ✅ keep for admin/employee routes only
+import { getAttribution } from "../lib/attribution";
 
 export type TransportStatus =
   | "Request Submitted"
@@ -105,8 +106,11 @@ export type CreateQuoteInput = {
 };
 
 export type QuoteCreated = {
-  id: string;
   referenceId: string;
+  /** Authorizes the confirmation screen's status checks for this quote only; null if not issued. */
+  statusToken: string | null;
+  /** When the browser received the saved quote (ms), for the screen's waiting period. */
+  submittedAt: number;
 };
 
 /** PUBLIC: Shipment intake payload (if you keep a public create-shipment request flow) */
@@ -151,20 +155,22 @@ async function handleResponse<T>(res: Response): Promise<T> {
  *
  * Notes:
  * - No Authorization header (public lead form)
- * - Backend returns { id, referenceId, ... }
+ * - Backend returns { referenceId, statusToken }
  */
 export async function createQuote(input: CreateQuoteInput): Promise<QuoteCreated> {
   const res = await fetch(`${API_BASE_URL}/api/quotes`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    // First-touch traffic source for journey analytics (allow-listed again on the server).
+    body: JSON.stringify({ ...input, attribution: getAttribution() }),
   });
 
-  const data = await handleResponse<any>(res);
+  const data = await handleResponse<{ referenceId: string; statusToken?: string | null }>(res);
 
   return {
-    id: data.id,
     referenceId: data.referenceId,
+    statusToken: typeof data.statusToken === "string" && data.statusToken ? data.statusToken : null,
+    submittedAt: Date.now(),
   };
 }
 

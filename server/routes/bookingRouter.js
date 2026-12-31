@@ -16,6 +16,20 @@ import { describeReviewChanges, PREVIOUS_REVISION_COLUMNS } from '../utils/booki
 import { bookingEmailLookupLimiter, bookingTokenLimiter } from '../middleware/rateLimit.js';
 import { requestDiagnostics, diagnosticsEnabled } from '../utils/clientIp.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { eligiblePackages, isApprovedPricingStatus, isGoldOnlyDelivery, packageEligibility, pricingHoldReason, ELIGIBILITY_MESSAGES } from '../utils/quoteEligibility.js';
+import { recordJourneyEvent, channelFrom, deviceClass } from '../utils/journeyEvents.js';
+import { maskEmail } from '../utils/maskEmail.js';
+
+// Journey analytics helpers. Never awaited and never able to fail a request.
+// `src` is the booking link's ?src= (web = confirmation screen, email = quote
+// email); anything else is recorded as unknown, never assumed to be email.
+function journey(req, referenceId, event, options = {}) {
+  void recordJourneyEvent(referenceId, event, { device: deviceClass(req.get('user-agent')), ...options });
+}
+function journeyError(req, route) {
+  const token = verifyBookingToken(req.body?.token);
+  if (token.valid) journey(req, token.referenceId, 'booking_api_error', { detail: { route }, dedupeSuffix: `${route}:${Math.floor(Date.now() / 60000)}` });
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const router = express.Router();
@@ -67,11 +81,77 @@ async function getQuote(referenceId) {
     // Server-side only (staff review email); never part of a customer-facing response.
     customerName: [data.first_name, data.last_name].filter(Boolean).join(' ') || data.customer_name || null,
     route: { pickup_city: data.pickup_city, pickup_state: data.pickup_state, delivery_city: data.delivery_city, delivery_state: data.delivery_state },
+    // Approval and package eligibility, from the one shared rule (quoteEligibility.js).
+    goldOnly: isGoldOnlyDelivery(data.delivery_state),
+    eligiblePackages: eligiblePackages(data),
+    // Manual-market pricing safeguard (quoteEligibility.js): approved, but not offered online.
+    // 'usvi' | 'puerto_rico' | 'hawaii' | 'unrecognized_location', or null.
+    holdReason: isApprovedPricingStatus(data.pricing_status) ? pricingHoldReason(data) : null,
+    row: data,
   };
 }
 
+// Approved with complete pricing for at least one package.
 function isBookable(quote) {
-  return safe(quote?.pricingStatus).toLowerCase() === 'approved';
+  return (quote?.eligiblePackages?.length ?? 0) > 0;
+}
+
+// The refusal for a quote that can't be booked online: the USVI review
+// message while a USVI quote is held, otherwise the usual review message.
+function reviewRefusal(quote, fallback = 'This quote requires review. Please contact our team.') {
+  if (quote?.holdReason === 'usvi') return { status: 409, body: { error: ELIGIBILITY_MESSAGES.usvi_review, usviReview: true } };
+  return { status: 409, body: { error: fallback } };
+}
+
+// A held booking that was already confirmed (its payment authorized) before
+// the hold stays viewable through its booking link, for its own package only.
+// The hold still refuses new selections, booking details and every new
+// payment authorization.
+async function canViewHeldConfirmedBooking(quote, pkg) {
+  if (!quote?.holdReason) return false;
+  const [{ data: selection, error: selErr }, { data: auth, error: authErr }] = await Promise.all([
+    supabase.from('booking_selections').select('package').eq('reference_id', quote.reference).maybeSingle(),
+    supabase.from('payment_authorizations').select('authorized_at').eq('reference_id', quote.reference).not('authorized_at', 'is', null).limit(1).maybeSingle(),
+  ]);
+  if (selErr) throw selErr;
+  if (authErr) throw authErr;
+  return Boolean(auth?.authorized_at) && selection?.package === pkg;
+}
+
+// The one online payment step a held quote still allows: renewing the card
+// authorization of a booking the customer already confirmed (an earlier
+// authorization of the selected package that Stripe confirmed), at exactly the
+// amount accepted then. Never a new or changed amount: the current stored
+// price is unverified for held markets. Refused (null) when there is no
+// confirmed authorization, when the package is not allowed for the route
+// (Silver on a USVI delivery), when the booking details have a revision
+// pending or accepted since that authorization (staff handle it), or when the
+// amount would differ. Returns { pkg, amountCents }.
+async function heldConfirmedRenewal(quote) {
+  if (!quote?.holdReason) return null;
+  const { data: selection, error } = await supabase.from('booking_selections').select('package').eq('reference_id', quote.reference).maybeSingle();
+  if (error) throw error;
+  const pkg = selection?.package;
+  if (pkg !== 'gold' && pkg !== 'silver') return null;
+  if (pkg === 'silver' && quote.goldOnly) return null;
+  const terms = await resolveAuthorizationTerms(quote.reference, pkg, quote);
+  if (!terms.renewal || terms.revision !== null || terms.amountChanged) return null;
+  const amountCents = Number(terms.previousAmountCents);
+  if (!Number.isInteger(amountCents) || amountCents <= 0 || terms.amountCents !== amountCents) return null;
+  return { pkg, amountCents };
+}
+
+// null when `pkg` may be offered/booked for this quote; otherwise the
+// { status, body } to send. Refuses Silver for Gold-only quotes, with a
+// pointer to Gold the booking page can show.
+function packageRefusal(quote, pkg) {
+  const result = packageEligibility(quote?.row, pkg);
+  if (result.eligible) return null;
+  if (result.reason === 'invalid_package') return { status: 400, body: { error: ELIGIBILITY_MESSAGES.invalid_package } };
+  if (result.reason === 'gold_only') {
+    return { status: 409, body: { error: ELIGIBILITY_MESSAGES.gold_only, goldOnly: true, eligiblePackages: ['gold'] } };
+  }
+  return { status: 409, body: { error: ELIGIBILITY_MESSAGES.not_approved } };
 }
 
 // Booking-page data for a package. For a booking renewing its authorization, the amounts shown
@@ -104,6 +184,10 @@ function quoteToResponse(quote, pkg) {
     total: pkg === 'silver' ? quote.silverTotal : quote.goldTotal,
     fee: pkg === 'silver' ? quote.silverFee : quote.goldTotal,
     carrier: pkg === 'silver' ? quote.silverCarrier : 0,
+    goldOnly: quote.goldOnly,
+    eligiblePackages: quote.eligiblePackages,
+    // Where the booking confirmation and shipment updates go, masked (never the full address).
+    maskedEmail: maskEmail(quote.email),
   };
 }
 
@@ -133,14 +217,19 @@ router.post('/api/lookup-by-token', async (req, res) => {
 
     const quote = await getQuote(result.referenceId);
     if (!quote) return res.status(404).json({ error: 'We could not find that quote.' });
-    if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
+    const viewingHeldBooking = !isBookable(quote) && (await canViewHeldConfirmedBooking(quote, pkg));
+    if (!isBookable(quote) && !viewingHeldBooking) { const r = reviewRefusal(quote); return res.status(r.status).json(r.body); }
 
-    const total = pkg === 'silver' ? quote.silverTotal : quote.goldTotal;
-    if (total == null || total === '') return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
+    const refusal = viewingHeldBooking ? null : packageRefusal(quote, pkg);
+    if (refusal) return res.status(refusal.status).json(refusal.body);
 
-    res.json(await bookingResponse(quote, pkg));
+    const response = await bookingResponse(quote, pkg);
+    const channel = channelFrom(req.body?.src);
+    journey(req, result.referenceId, 'booking_opened', { channel, pkg, detail: { via: 'link' }, dedupeSuffix: `${channel}:${pkg}` });
+    res.json(response);
   } catch (err) {
     console.error('Booking token lookup error', err);
+    journeyError(req, 'lookup');
     res.status(500).json({ error: 'Unable to retrieve your quote right now.' });
   }
 });
@@ -156,12 +245,15 @@ router.post('/api/lookup', async (req, res) => {
     if (!validRef(reference) || !email || email.length > 254) return res.status(400).json({ error: 'Enter your quote reference and email.' });
     const quote = await getQuote(reference);
     if (!quote || !quote.email || quote.email !== email) return res.status(404).json({ error: 'We could not verify that quote and email combination.' });
-    if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
+    const viewingHeldBooking = !isBookable(quote) && (await canViewHeldConfirmedBooking(quote, req.body.package));
+    if (!isBookable(quote) && !viewingHeldBooking) { const r = reviewRefusal(quote); return res.status(r.status).json(r.body); }
     const pkg = req.body.package;
     if (!['silver', 'gold'].includes(pkg)) return res.status(400).json({ error: 'Invalid package.' });
-    const total = pkg === 'silver' ? quote.silverTotal : quote.goldTotal;
-    if (total == null || total === '') return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
-    res.json(await bookingResponse(quote, pkg));
+    const refusal = viewingHeldBooking ? null : packageRefusal(quote, pkg);
+    if (refusal) return res.status(refusal.status).json(refusal.body);
+    const response = await bookingResponse(quote, pkg);
+    journey(req, reference, 'booking_opened', { channel: 'unknown', pkg, detail: { via: 'reference_lookup' }, dedupeSuffix: `lookup:${pkg}` });
+    res.json(response);
   } catch (err) {
     console.error('Booking lookup error', err);
     res.status(500).json({ error: 'Unable to retrieve your quote right now.' });
@@ -172,10 +264,10 @@ async function confirmSelection({ reference, email, pkg }) {
   const quote = await getQuote(reference);
   if (!quote) return { status: 404, body: { error: 'Quote could not be verified.' } };
   if (email && (!quote.email || quote.email !== email)) return { status: 404, body: { error: 'Quote could not be verified.' } };
-  if (!isBookable(quote)) return { status: 409, body: { error: 'This quote requires manual review.' } };
+  if (!isBookable(quote)) return reviewRefusal(quote, 'This quote requires manual review.');
 
-  const price = pkg === 'silver' ? quote.silverTotal : quote.goldTotal;
-  if (price == null || price === '') return { status: 409, body: { error: 'Pricing is not ready.' } };
+  const refusal = packageRefusal(quote, pkg);
+  if (refusal) return refusal;
 
   // Plain insert, not upsert — lets us distinguish "you already picked this
   // same package" (idempotent, succeed) from "you already picked the OTHER
@@ -193,7 +285,7 @@ async function confirmSelection({ reference, email, pkg }) {
     // turn into a failed booking confirmation for the customer, and a later
     // resubmit of this same confirmation will retry it (see below).
     await syncSelectedPackageToHubspot(reference, pkg);
-    return { status: 200, body: { ok: true, message: 'Your package selection has been received. Our team will follow up with next steps.' } };
+    return { status: 200, firstSelection: true, body: { ok: true, message: 'Your package selection has been received. Our team will follow up with next steps.' } };
   }
 
   if (insertErr.code === '23505') {
@@ -231,9 +323,11 @@ router.post('/api/confirm-by-token', async (req, res) => {
     }
 
     const outcome = await confirmSelection({ reference: result.referenceId, email: null, pkg });
+    if (outcome.firstSelection) journey(req, result.referenceId, 'package_selected', { channel: channelFrom(req.body?.src), pkg });
     res.status(outcome.status).json(outcome.body);
   } catch (err) {
     console.error('Booking confirmation error', err);
+    journeyError(req, 'confirm');
     res.status(500).json({ error: 'We could not confirm your selection. Please contact our team.' });
   }
 });
@@ -246,6 +340,7 @@ router.post('/api/confirm', async (req, res) => {
     if (!validRef(reference) || !email || !['silver', 'gold'].includes(pkg)) return res.status(400).json({ error: 'Invalid request.' });
 
     const outcome = await confirmSelection({ reference, email, pkg });
+    if (outcome.firstSelection) journey(req, reference, 'package_selected', { channel: 'unknown', pkg });
     res.status(outcome.status).json(outcome.body);
   } catch (err) {
     console.error('Booking confirmation error', err);
@@ -253,15 +348,20 @@ router.post('/api/confirm', async (req, res) => {
   }
 });
 
-async function hasConfirmedSelection(referenceId) {
+async function getConfirmedPackage(referenceId) {
   const { data, error } = await supabase
     .from('booking_selections')
     .select('package')
     .eq('reference_id', referenceId)
     .maybeSingle();
   if (error) throw error;
-  return !!data;
+  return data?.package || null;
 }
+
+// A selection recorded before a package became ineligible (for example a
+// Silver selection on a Gold-only quote) can't move forward online.
+const INELIGIBLE_SELECTION_MESSAGE =
+  'The package selected for this quote is not available for this shipment. Please contact our team to update your booking.';
 
 // Guided booking details: pickup/delivery address, contacts, vehicle
 // availability, terms acceptance. Token-only — no email-fallback path.
@@ -279,9 +379,13 @@ router.post('/api/submit-details-by-token', async (req, res) => {
 
     const quote = await getQuote(referenceId);
     if (!quote) return res.status(404).json({ error: 'We could not find that quote.' });
-    if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
-    if (!(await hasConfirmedSelection(referenceId))) {
+    if (!isBookable(quote)) { const r = reviewRefusal(quote); return res.status(r.status).json(r.body); }
+    const confirmedPackage = await getConfirmedPackage(referenceId);
+    if (!confirmedPackage) {
       return res.status(409).json({ error: 'Please select a package before continuing.' });
+    }
+    if (!packageEligibility(quote.row, confirmedPackage).eligible) {
+      return res.status(409).json({ error: INELIGIBLE_SELECTION_MESSAGE, goldOnly: quote.goldOnly || undefined });
     }
 
     const validation = validateBookingDetails(req.body || {});
@@ -356,6 +460,7 @@ router.post('/api/submit-details-by-token', async (req, res) => {
     // doesn't prove staff approved it. See booking_details_setup.sql.
     const readyForPayment = outcome.status === 'ready_for_payment' && !outcome.pendingCustomerConfirmation;
 
+    journey(req, referenceId, 'booking_details_submitted', { pkg: confirmedPackage, detail: { review_required: outcome.status === 'review_required' } });
     return res.json({
       ok: true,
       status: outcome.status,
@@ -366,6 +471,7 @@ router.post('/api/submit-details-by-token', async (req, res) => {
     });
   } catch (err) {
     console.error('Booking details submission error', err);
+    journeyError(req, 'details');
     res.status(500).json({ error: 'We could not save your booking details right now.' });
   }
 });
@@ -468,7 +574,9 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
 
     const quote = await getQuote(referenceId);
     if (!quote) return res.status(404).json({ error: 'We could not find that quote.' });
-    if (!isBookable(quote)) return res.status(409).json({ error: 'This quote requires review. Please contact our team.' });
+    // Held quote: only the renewal of an already-confirmed booking, at its accepted amount.
+    const heldRenewal = isBookable(quote) ? null : await heldConfirmedRenewal(quote);
+    if (!isBookable(quote) && !heldRenewal) { const r = reviewRefusal(quote); return res.status(r.status).json(r.body); }
     // A canceled booking never takes a new card hold.
     if (await getCancellationRequest(referenceId)) {
       return res.status(409).json({ error: 'This booking has been canceled. Please contact our team if you would like to book again.' });
@@ -482,6 +590,12 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
     if (selectionErr) throw selectionErr;
     if (!selection) return res.status(409).json({ error: 'Please select a package before continuing to payment.' });
     const pkg = selection.package;
+    // Payment is only ever authorized for a package this quote may be booked
+    // with (for example, never Silver on a Gold-only quote, even if a Silver
+    // selection was recorded earlier).
+    if (!heldRenewal && !packageEligibility(quote.row, pkg).eligible) {
+      return res.status(409).json({ error: INELIGIBLE_SELECTION_MESSAGE, goldOnly: quote.goldOnly || undefined });
+    }
 
     // Guided booking details (pickup/delivery address, contacts,
     // availability, terms) must be confirmed and clear of any pending
@@ -509,6 +623,10 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
     const { amountCents, amountChanged } = await resolveAuthorizationTerms(referenceId, pkg, quote);
     if (amountCents == null) {
       return res.status(409).json({ error: 'Pricing is not ready. Please contact our team.' });
+    }
+    // Defense in depth: a held renewal authorizes only the accepted amount.
+    if (heldRenewal && (pkg !== heldRenewal.pkg || amountChanged || amountCents !== heldRenewal.amountCents)) {
+      const r = reviewRefusal(quote); return res.status(r.status).json(r.body);
     }
     // If the amount differs from the customer's earlier accepted authorization, the booking page
     // shows the change and sends back the exact amount displayed. Authorizing that amount in Stripe
@@ -612,9 +730,11 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
       // Else: conflict was on stripe_checkout_session_id — fine, fall through.
     }
 
+    journey(req, referenceId, 'checkout_started', { channel: channelFrom(req.body?.src), pkg, detail: { amount_cents: amountCents }, dedupeSuffix: session.id });
     res.json({ url: session.url });
   } catch (err) {
     console.error('Create checkout session error', err);
+    journeyError(req, 'checkout');
     res.status(500).json({ error: 'Unable to start payment authorization right now.' });
   }
 });

@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 const adminNavItems = [
   { label: "Dashboard", to: "/admin", roles: ["admin", "employee"] },
   { label: "Vision & Projects", to: "/admin/vision", roles: ["admin"] },
+  { label: "Customer Journey", to: "/admin/journey", roles: ["admin"] },
   { label: "Shipments", to: "/admin/shipments", roles: ["admin", "employee"] },
   { label: "Bookings", to: "/admin/bookings", roles: ["admin", "employee"] },
   { label: "Staff SOP", to: "/admin/sop", roles: ["admin", "employee"] },

@@ -91,7 +91,7 @@ const token = generateBookingToken(REF);
 beforeEach(() => {
   for (const t of Object.keys(db)) db[t].length = 0;
   sessions.length = 0; pis.clear();
-  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pricing_synced_at: null, pricing_status: null });
+  db.quotes.push({ id: 1, reference_id: REF, customer_email: 'test@example.com', pickup_state: 'GA', delivery_state: 'FL', pricing_synced_at: null, pricing_status: null });
 });
 function readyToPay(pkg) {
   db.booking_selections.push({ reference_id: REF, package: pkg });
