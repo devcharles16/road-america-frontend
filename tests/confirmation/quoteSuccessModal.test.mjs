@@ -65,6 +65,7 @@ before(async () => {
     nodePaths: [path.join(root, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"development"' },
     logLevel: 'warning',
+    loader: { '.css': 'empty', '.avif': 'empty', '.webp': 'empty' },
     plugins: [{
       name: 'confirmation-test-stubs',
       setup(b) {
@@ -101,9 +102,12 @@ const $$ = (sel) => [...view.el.querySelectorAll(sel)];
 test('in progress: approved wording, reference and a live region; no prices', async () => {
   view = mount(quote());
   await waitFor(() => server.calls.length >= 1, 'first check');
-  assert.match(text(), /Your request has been received\./);
-  assert.match(text(), /We're calculating your shipping options\./);
-  assert.match(text(), /You can stay on this page to view your prices or continue with your day\. We'll also email your quote when it's ready\./);
+  assert.match(text(), /Request received/);
+  assert.match(text(), /We’re preparing your quote/);
+  assert.match(text(), /Usually 2–3 minutes/);
+  assert.match(text(), /0:0\d elapsed/);
+  assert.match(text(), /Your prices will appear here automatically\. No need to refresh\./);
+  assert.match(text(), /We’ll email your quote even if you close this window\./);
   assert.match(text(), /RA-300001/);
   assert.doesNotMatch(text(), /\$/);
   assert.deepEqual(server.calls[0], { statusToken: 'qs1.token.sig' });
@@ -116,11 +120,12 @@ test('in progress: approved wording, reference and a live region; no prices', as
 test('updates to approved without a refresh: both options, prices, payment split and booking links', async () => {
   server.responses.push({ status: 200, body: { state: 'in_progress' } }, { status: 200, body: APPROVED });
   view = mount(quote());
-  await waitFor(() => /Your shipping options are ready\./.test(text()), 'approved');
-  for (const s of ['2020 Toyota Camry', 'Atlanta, GA', 'Tampa, FL', 'Open', 'RA-300001', '$412.31', '$61.24', '$351.07', '$598.00', 'Cash Discount', 'All-Inclusive', 'None']) {
+  await waitFor(() => /Your quote is ready!/.test(text()), 'approved');
+  for (const s of ['2020 Toyota Camry', 'Atlanta,\u00a0GA', 'Tampa,\u00a0FL', 'Open carrier', 'RA-300001', '$412.31', '$61.24', '$351.07', '$598.00', 'Cash Discount', 'All-Inclusive', '$0.00',
+    'Save $185.69 with Silver', 'Price locked when booking is confirmed', 'Authorized at booking', 'Pay carrier at delivery', 'Due at delivery']) {
     assert.ok(text().includes(s), s);
   }
-  assert.match(text(), /authorized for the amount payable to Road America, not charged/);
+  assert.match(text(), /Your card is authorized at booking\. We charge only after a carrier accepts your shipment and we confirm the assignment\./);
   const links = Object.fromEntries($$('a[href]').map((a) => [a.textContent.trim(), a.getAttribute('href')]));
   assert.equal(links['Book Silver'], APPROVED.options[0].bookingUrl);
   assert.equal(links['Book Gold'], APPROVED.options[1].bookingUrl);
@@ -140,10 +145,10 @@ test('Gold-only quote: one option and the U.S. Virgin Islands note', async () =>
 test('review, booked, expired and invalid each show their own message and stop polling', async () => {
   const cases = [
     [{ status: 200, body: { state: 'review' } }, /needs a quick review/],
-    [{ status: 200, body: { state: 'booked', bookedPackage: 'gold', paymentAuthorized: false, bookingConfirmed: false, continueUrl: 'https://www.example.test/book/gold?token=t&src=web' } }, /Your booking is in progress\./],
-    [{ status: 200, body: { state: 'booked', bookedPackage: 'gold', paymentAuthorized: true, bookingConfirmed: true, viewUrl: 'https://www.example.test/book/gold?token=t&src=web' } }, /Your booking is confirmed\./],
-    [{ status: 401, body: { state: 'expired', reason: 'token_expired' } }, /This page has timed out\./],
-    [{ status: 200, body: { state: 'expired', reason: 'closed' } }, /This quote has expired\./],
+    [{ status: 200, body: { state: 'booked', bookedPackage: 'gold', paymentAuthorized: false, bookingConfirmed: false, continueUrl: 'https://www.example.test/book/gold?token=t&src=web' } }, /Your booking is in progress/],
+    [{ status: 200, body: { state: 'booked', bookedPackage: 'gold', paymentAuthorized: true, bookingConfirmed: true, viewUrl: 'https://www.example.test/book/gold?token=t&src=web' } }, /Your booking is confirmed/],
+    [{ status: 401, body: { state: 'expired', reason: 'token_expired' } }, /This page has timed out/],
+    [{ status: 200, body: { state: 'expired', reason: 'closed' } }, /This quote has expired/],
     [{ status: 200, body: { state: 'expired', reason: 'canceled' } }, /booking was canceled/],
     [{ status: 404, body: { state: 'invalid' } }, /couldn't find this quote/],
   ];
@@ -179,7 +184,7 @@ test('booking confirmed: "View Booking" only when a booking page can show it', a
   server = fakeServer(); globalThis.fetch = server.fetch;
   server.responses.push({ status: 200, body: { state: 'booked', bookedPackage: 'gold', paymentAuthorized: true, bookingConfirmed: true, continueUrl: null, viewUrl: null } });
   view = mount(quote());
-  await waitFor(() => /Your booking is confirmed\./.test(text()), 'confirmed');
+  await waitFor(() => /Your booking is confirmed/.test(text()), 'confirmed');
   assert.equal($$('a').some((x) => x.textContent.trim() === 'View Booking'), false);
 });
 
@@ -200,7 +205,7 @@ test('expired quote vs canceled booking vs a timed-out page: different messages 
   server = fakeServer(); globalThis.fetch = server.fetch;
   server.responses.push({ status: 401, body: { state: 'expired', reason: 'token_expired' } });
   view = mount(quote());
-  await waitFor(() => /This page has timed out\./.test(text()), 'timed out');
+  await waitFor(() => /This page has timed out/.test(text()), 'timed out');
   assert.match(text(), /Your quote is not affected/);
   assert.equal($$('a').some((x) => /New Quote/.test(x.textContent)), false, 'a timed-out page never sends the customer for a new quote');
 });
@@ -222,10 +227,10 @@ test('Gold only: singular heading, no "choose", U.S. Virgin Islands route and pi
   assert.match(text(), /They are not delivered directly to St\. John\./);
   // One total price, no breakdown.
   assert.doesNotMatch(text(), /Payable to Road America|Carrier balance at delivery|Payable to the carrier/);
-  assert.match(text(), /your card is authorized for this total, not charged/);
-  assert.match(text(), /Total transportation cost\$598\.00/);
-  assert.match(text(), /Destination/);
-  assert.equal($$('button').some((b) => b.textContent.includes('See details')), false, 'no comparison when only one option');
+  assert.doesNotMatch(text(), /Authorized at booking|Due at delivery/);
+  assert.match(text(), /\$598\.00Total transportation cost/);
+  assert.match(text(), /Your card is authorized at booking\./);
+  assert.equal($$('section[data-package]').length, 1);
 });
 
 test('Gold only, island not identified: the port is confirmed by our team, never guessed', async () => {
@@ -236,22 +241,65 @@ test('Gold only, island not identified: the port is confirmed by our team, never
   assert.doesNotMatch(text(), /Crown Bay|Container Port/);
 });
 
-test('compact comparison: both totals above the cards, each linking to its detailed card', async () => {
+test('package cards: Silver then Gold, aligned rows, booking links; savings only when Silver is lower', async () => {
   server.responses.push({ status: 200, body: APPROVED });
   view = mount(quote());
   await waitFor(() => /Book Gold/.test(text()), 'approved');
-  const buttons = $$('button').filter((b) => b.textContent.includes('See details'));
-  assert.equal(buttons.length, 2);
-  assert.match(buttons[0].textContent, /Silver.*\$412\.31/);
-  assert.match(buttons[1].textContent, /Gold.*\$598\.00/);
-  let scrolled = null;
-  dom.window.HTMLElement.prototype.scrollIntoView = function () { scrolled = this; };
-  buttons[1].click();
-  assert.equal(scrolled?.dataset.package, 'gold');
-  assert.equal(document.activeElement?.textContent.includes('All-Inclusive'), true, 'focus moves to the Gold card heading');
-  // The full breakdown and booking buttons are still there.
-  assert.ok($$('a').some((a) => a.textContent.trim() === 'Book Silver'));
-  assert.match(text(), /Payable to the carrier at delivery\$351\.07/);
+  const cards = $$('section[data-package]');
+  assert.deepEqual(cards.map((c) => c.dataset.package), ['silver', 'gold']);
+  for (const c of cards) {
+    assert.deepEqual([...c.querySelectorAll('.rqx-card__name, .rqx-card__price, .rqx-card__label, .rqx-card__note, .rqx-card__rows, .rqx-card__btnwrap')].map((e) => e.className.split(' ')[0]),
+      ['rqx-card__name', 'rqx-card__price', 'rqx-card__label', 'rqx-card__note', 'rqx-card__rows', 'rqx-card__btnwrap'], 'same structure in both cards');
+  }
+  assert.equal($$('button').some((b) => b.textContent.includes('See details')), false);
+  for (const [silverTotal, goldTotal] of [[598, 598], [700, 598]]) {
+    view.unmount();
+    server = fakeServer(); globalThis.fetch = server.fetch;
+    server.responses.push({ status: 200, body: { ...APPROVED, options: [{ ...APPROVED.options[0], total: silverTotal }, { ...APPROVED.options[1], total: goldTotal }] } });
+    view = mount(quote());
+    await waitFor(() => /Book Gold/.test(text()), 'approved');
+    assert.doesNotMatch(text(), /Save .* with Silver/, `no savings line for Silver ${silverTotal} vs Gold ${goldTotal}`);
+  }
+});
+
+test('full-screen: rendered above the page, page hidden from assistive tech and scroll-locked, restored on close', async () => {
+  const sibling = document.createElement('div');
+  sibling.id = 'site-header';
+  document.body.appendChild(sibling);
+  let closed = 0;
+  view = mount(quote(), () => { closed += 1; });
+  await waitFor(() => server.calls.length >= 1, 'first check');
+  const dialog = document.querySelector('.rqx[role="dialog"]');
+  assert.equal(dialog.parentElement, document.body, 'portal on <body>, outside the page');
+  assert.equal(view.host.contains(dialog), false);
+  assert.equal(sibling.getAttribute('aria-hidden'), 'true');
+  assert.equal(sibling.inert, true);
+  assert.equal(document.documentElement.style.overflow, 'hidden');
+  assert.equal(document.body.style.overflow, 'hidden');
+  assert.equal(document.activeElement?.id, dialog.getAttribute('aria-labelledby'), 'focus on the heading');
+  view.unmount(); view = null;
+  assert.equal(sibling.getAttribute('aria-hidden'), null);
+  assert.equal(Boolean(sibling.inert), false);
+  assert.equal(document.documentElement.style.overflow, '');
+  assert.equal(document.body.style.overflow, '');
+  sibling.remove();
+  assert.equal(closed, 0);
+});
+
+test('waiting reassurance changes over time; the elapsed timer is real time and never announced', async () => {
+  view = mount(quote({ submittedAt: Date.now() - 50_000 }));
+  await waitFor(() => server.calls.length >= 1, 'first check');
+  assert.match(text(), /We’re still preparing your quote\. There’s nothing else you need to do\./);
+  assert.match(text(), /0:5\d elapsed/);
+  const timer = document.querySelector('.rqx-status__time');
+  assert.equal(timer.getAttribute('aria-hidden'), 'true');
+  assert.equal(timer.closest('[aria-live]'), null);
+  view.unmount();
+  server = fakeServer(); globalThis.fetch = server.fetch;
+  view = mount(quote({ submittedAt: Date.now() - 100_000 }));
+  await waitFor(() => server.calls.length >= 1, 'first check');
+  assert.match(text(), /Thank you for your patience\. Your prices will appear automatically when ready\./);
+  assert.match(text(), /Usually 2–3 minutes/);
 });
 
 test('three consecutive failures show the temporary error; "Try again" checks once more', async () => {
@@ -263,13 +311,13 @@ test('three consecutive failures show the temporary error; "Try again" checks on
   assert.equal(server.calls.length, 3, 'no automatic checks after the error');
   server.responses.push({ status: 200, body: APPROVED });
   $$('button').find((b) => b.textContent.trim() === 'Try again').click();
-  await waitFor(() => /Your shipping options are ready\./.test(text()), 'approved after retry');
+  await waitFor(() => /Your quote is ready!/.test(text()), 'approved after retry');
 });
 
 test('one failure does not show an error', async () => {
   server.responses.push('network', { status: 200, body: APPROVED });
   view = mount(quote());
-  await waitFor(() => /Your shipping options are ready\./.test(text()), 'approved');
+  await waitFor(() => /Your quote is ready!/.test(text()), 'approved');
 });
 
 test('timeout after the waiting period; "Check again" makes a single check', async () => {
@@ -297,7 +345,7 @@ test('no checks while the tab is hidden; one as soon as it is visible again', as
   server.responses.push({ status: 200, body: APPROVED });
   Object.defineProperty(dom.window.document, 'hidden', { value: false, configurable: true });
   dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
-  await waitFor(() => /Your shipping options are ready\./.test(text()), 'approved after return');
+  await waitFor(() => /Your quote is ready!/.test(text()), 'approved after return');
 });
 
 test('closing stops all checks, at any time (button, Escape)', async () => {
@@ -336,7 +384,7 @@ test('journey events: shown, prices viewed (once, after 1 s on screen), book cli
   const click = server.beacons.at(-1);
   assert.equal(click.event, 'book_clicked');
   assert.deepEqual(click.detail, { package: 'gold' });
-  $$('button').find((b) => b.textContent.trim() === 'Close and decide later').click();
+  $$('button').find((b) => b.textContent.trim() === 'Decide later').click();
   assert.equal(closed, 1);
   const closeEvent = server.beacons.at(-1);
   assert.equal(closeEvent.event, 'screen_closed');
@@ -371,7 +419,7 @@ test('React StrictMode (development double mount) with real abort behaviour: pol
   dom.window.fetch = abortable;
   server.responses.push({ status: 200, body: { state: 'in_progress' } }, { status: 200, body: APPROVED });
   view = mount(quote(), () => {}, { strict: true });
-  await waitFor(() => /Your shipping options are ready\./.test(text()), 'approved under StrictMode');
+  await waitFor(() => /Your quote is ready!/.test(text()), 'approved under StrictMode');
 });
 
 test('prices viewed on a small screen: one card half visible counts; none visible does not', async () => {
@@ -386,8 +434,8 @@ test('prices viewed on a small screen: one card half visible counts; none visibl
   try {
     server.responses.push({ status: 200, body: APPROVED });
     view = mount(quote());
-    await waitFor(() => observers.length === 1 && observers[0].targets.length === 3, 'summary and both cards observed');
-    const [, silverCard, goldCard] = observers[0].targets;
+    await waitFor(() => observers.length === 1 && observers[0].targets.length === 2, 'both cards observed');
+    const [silverCard, goldCard] = observers[0].targets;
     await sleep(1300);
     assert.equal(server.beacons.some((b) => b.event === 'prices_viewed'), false, 'nothing visible yet');
     observers[0].fire(goldCard, 0.2); // a sliver of Gold
@@ -404,7 +452,7 @@ test('prices viewed on a small screen: one card half visible counts; none visibl
   }
 });
 
-test('package exposure: compact summary and each detailed card recorded separately, once each', async () => {
+test('package exposure: each card recorded separately, once each; no compact summary in this design', async () => {
   const observers = [];
   globalThis.IntersectionObserver = class {
     constructor(cb) { this.cb = cb; this.targets = []; observers.push(this); }
@@ -415,11 +463,8 @@ test('package exposure: compact summary and each detailed card recorded separate
   try {
     server.responses.push({ status: 200, body: APPROVED });
     view = mount(quote());
-    await waitFor(() => observers.length === 1 && observers[0].targets.length === 3, 'targets observed');
-    const [summary, silverCard, goldCard] = observers[0].targets;
-    observers[0].fire(summary, 1);
-    await waitFor(() => server.beacons.some((b) => b.event === 'price_summary_viewed'), 'summary viewed', 3000);
-    observers[0].fire(summary, 0);
+    await waitFor(() => observers.length === 1 && observers[0].targets.length === 2, 'targets observed');
+    const [silverCard, goldCard] = observers[0].targets;
     observers[0].fire(goldCard, 0.8);
     await waitFor(() => server.beacons.some((b) => b.event === 'package_card_viewed' && b.detail.package === 'gold'), 'gold viewed', 3000);
     observers[0].fire(goldCard, 0);
@@ -428,7 +473,7 @@ test('package exposure: compact summary and each detailed card recorded separate
     await waitFor(() => server.beacons.some((b) => b.event === 'package_card_viewed' && b.detail.package === 'silver'), 'silver viewed', 3000);
     await sleep(1200);
     const count = (e, pkg) => server.beacons.filter((b) => b.event === e && (!pkg || b.detail.package === pkg)).length;
-    assert.equal(count('price_summary_viewed'), 1);
+    assert.equal(count('price_summary_viewed'), 0);
     assert.equal(count('package_card_viewed', 'gold'), 1);
     assert.equal(count('package_card_viewed', 'silver'), 1);
     assert.equal(count('prices_viewed'), 1);
@@ -448,8 +493,8 @@ test('prices viewed is not recorded when the only visible card scrolls away with
   try {
     server.responses.push({ status: 200, body: APPROVED });
     view = mount(quote());
-    await waitFor(() => observers.length === 1 && observers[0].targets.length === 3, 'summary and both cards observed');
-    const [, silverCard] = observers[0].targets;
+    await waitFor(() => observers.length === 1 && observers[0].targets.length === 2, 'both cards observed');
+    const [silverCard] = observers[0].targets;
     observers[0].fire(silverCard, 0.7);
     await sleep(300);
     observers[0].fire(silverCard, 0.1);
