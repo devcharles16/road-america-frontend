@@ -1,13 +1,95 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Review Your Booking | Road America Auto Transport</title>
+<link rel="preload" href="/booking-assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{font-family:Arial,Helvetica,sans-serif;color:#17191f;background:#f5f5f6}*{box-sizing:border-box}body{margin:0}a{color:#c90024}header{background:#fff;border-bottom:1px solid #d7d8de}.head{max-width:1100px;margin:auto;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{border-left:2px solid #17191f;padding-left:15px;font-size:21px;font-weight:800;line-height:1.1}.brand small{display:block;font-size:10px;letter-spacing:3px;font-weight:500;margin-top:4px}.help{font-size:14px;font-weight:700;text-decoration:none}main{max-width:1100px;margin:36px auto;padding:0 24px}h1{font-size:clamp(27px,4vw,43px);margin:0 0 8px;letter-spacing:-.03em}h2{font-size:22px;margin:0 0 18px}p{line-height:1.5}.sub{font-size:18px;color:#55565d;margin:0 0 16px}.reference{margin:0 0 25px}.layout{display:grid;grid-template-columns:1.25fr .85fr;gap:18px}.card{background:#fff;border:1px solid #cfd1d7;border-radius:14px;padding:24px;margin-bottom:18px}.details{display:grid;gap:12px}.detail{display:flex;gap:10px;align-items:flex-start}.detail b{min-width:105px}.selected{border:2px solid #c90024;background:#fff5f6;border-radius:12px;padding:20px}.selected.silver{border-color:#aab1bb;background:#f4f5f7}.selected.gold{border-color:#cba149;background:#fff9e9}.selected h3{font-size:22px;margin:0 0 8px}.selected p{margin:0}.switch{font-size:14px}.price-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e4e5e8;font-size:15px}.price-row strong{text-align:right}.highlight{background:#fff0f2;border-radius:9px;padding:16px;margin:18px 0}.highlight.silver{background:#e9ebef}.highlight.gold{background:#fff0c9}.highlight b{display:block;font-size:14px}.highlight strong{font-size:34px}.cta{width:100%;border:0;border-radius:8px;background:#c90024;color:#fff;font-size:17px;font-weight:700;padding:17px;cursor:pointer}.cta.silver{background:#747d8b}.cta.gold{background:#b58b2b}.cta:disabled{opacity:.55;cursor:not-allowed}.muted{color:#5d626b;font-size:13px}.notice{padding:12px 14px;border-radius:7px;margin:15px 0;background:#fff3f4;color:#8d1328}.notice.ok{background:#e8f5ec;color:#176136}.notify{border:1px solid #d7d8de;border-radius:9px;padding:12px 14px;margin:0 0 16px;font-size:14px}.notify p{margin:6px 0 0}label{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}input{display:block;width:100%;border:1px solid #aeb4be;border-radius:7px;padding:13px;font:inherit}.verify{max-width:550px;margin:auto}footer{border-top:1px solid #ddd;background:#fff;text-align:center;padding:22px;font-size:13px}footer a{margin:0 12px}#booking{display:none}#message{display:none}#detailsStep{display:none}#payStep{display:none;margin-top:16px}textarea{display:block;width:100%;border:1px solid #aeb4be;border-radius:7px;padding:13px;font:inherit;resize:vertical;min-height:90px}input:disabled,textarea:disabled{background:#f0f1f3;color:#767b85}.section-title{font-size:15px;font-weight:800;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.04em;color:#55565d}.section-title:first-child{margin-top:0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.grid2 label{margin-bottom:0}.terms{display:flex;gap:10px;align-items:flex-start;margin:20px 0;font-size:14px}.terms input{width:auto;margin:3px 0 0}.banner{padding:14px 16px;border-radius:9px;margin:0 0 18px;font-size:14px;background:#fff3f4;color:#8d1328;border:1px solid #f3c6cb}.banner.ok{background:#e8f5ec;color:#176136;border-color:#bfe3cb}#detailsStep input,#detailsStep textarea{scroll-margin-top:110px}.field-error{border-color:#c90024!important;background:#fff5f6}.field-error-msg{color:#c90024;font-size:13px;margin:4px 0 10px}@media(max-width:760px){main{margin:22px auto;padding:0 15px}.head{padding:16px}.brand{font-size:16px}.layout{grid-template-columns:1fr}.card{padding:18px}h2{font-size:20px}.sub{font-size:15px}.highlight strong{font-size:30px}.grid2{grid-template-columns:1fr}}
+/* Road America booking pages: approved Option C identity (navy, Inter, Silver/Gold), 2027-01. Presentation only. */
+@font-face{font-family:"Inter Booking";font-style:normal;font-display:swap;font-weight:100 900;src:url(/booking-assets/inter-latin-wght-normal.woff2) format("woff2-variations"),url(/booking-assets/inter-latin-wght-normal.woff2) format("woff2")}
+:root{--navy:#0a1a33;--navy-2:#0b1f3d;--hero:#00122a;--text:#334155;--muted:#475569;--line:#dfe5ee;--page:#eef2f7;--red:#e5263b;--green:#15803d;--gold-btn:#ffbd17;--gold-btn-h:#f5b000;--gold-ink:#5b4106;font-family:"Inter Booking","Inter Variable",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--navy);background:var(--page);-webkit-font-smoothing:antialiased;line-height:1.45}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}a{color:#1e3a6b}
+:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Compact branded header: logo, shipment context and help, over the midnight highway artwork. */
+.bx-head{position:relative;overflow:hidden;color:#fff;background:radial-gradient(120% 90% at 15% 120%,rgba(229,38,59,.25),transparent 60%),linear-gradient(180deg,#000b1c,var(--hero) 60%,#031a38);padding-top:env(safe-area-inset-top)}
+.bx-head__art{position:absolute;inset:0 0 0 auto;width:min(58%,760px);display:block}
+.bx-head__art img{width:100%;height:100%;object-fit:cover;object-position:60% 62%;display:block}
+.bx-head__art::before{content:"";position:absolute;inset:0 auto 0 -1px;width:55%;background:linear-gradient(90deg,var(--hero),rgba(0,18,42,0));z-index:1}
+.bx-head__in{position:relative;z-index:2;max-width:1160px;margin:auto;padding:10px max(24px,env(safe-area-inset-right)) 10px max(24px,env(safe-area-inset-left));display:flex;align-items:center;gap:18px;min-height:96px}
+.bx-logo{flex:none;display:block;width:96px;aspect-ratio:5/4;-webkit-mask-image:radial-gradient(closest-side,#000 72%,transparent 100%);mask-image:radial-gradient(closest-side,#000 72%,transparent 100%)}
+.bx-logo img{width:100%;height:100%;object-fit:contain;display:block}
+.bx-logo.is-text{-webkit-mask-image:none;mask-image:none;display:flex;flex-direction:column;justify-content:center;text-decoration:none;line-height:1.05}
+.bx-logo.is-text b{font-size:15px;font-weight:900;color:#ef3340}.bx-logo.is-text span{font-size:9px;letter-spacing:.14em;color:#d6dbe3;margin-top:3px}
+.bx-ctx{flex:1;min-width:0;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.bx-ctx__route{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.bx-ctx__meta{display:block;margin-top:2px;font-size:14px;color:rgba(255,255,255,.86)}
+.bx-ctx__meta strong{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.help{flex:none;color:#fff;font-size:14px;font-weight:700;text-decoration:none;border:1.5px solid rgba(255,255,255,.75);border-radius:999px;padding:9px 16px;background:rgba(0,18,42,.45)}
+.help:hover{background:rgba(255,255,255,.14)}
+main{flex:1 0 auto;width:100%;max-width:1160px;margin:0 auto;padding:30px max(24px,env(safe-area-inset-right)) 40px max(24px,env(safe-area-inset-left))}
+h1{font-size:clamp(28px,3.4vw,42px);font-weight:800;margin:0 0 6px;letter-spacing:-.035em;line-height:1.08;color:var(--navy)}
+h2{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0 0 16px;color:var(--navy)}
+p{line-height:1.55}.sub{font-size:17px;color:var(--muted);margin:0 0 22px}
+.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);gap:20px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:20px;box-shadow:0 10px 28px rgba(15,31,61,.07),0 1px 3px rgba(15,31,61,.05)}
+.details{display:grid;gap:0}.detail{display:flex;gap:14px;align-items:baseline;padding:11px 0;border-bottom:1px solid #edf1f6}.detail:last-child{border-bottom:0}
+.detail b{min-width:118px;font-weight:600;color:var(--muted);font-size:15px}.detail span{font-weight:600;color:var(--navy)}
+.selected{position:relative;overflow:hidden;border-radius:16px;padding:20px 22px;border:2.5px solid transparent}
+.selected h3{font-size:24px;font-weight:800;letter-spacing:-.03em;margin:0 0 6px;color:var(--navy)}.selected p{margin:0;color:var(--text)}
+.selected.silver{background:linear-gradient(160deg,#fff,#f6f8fa 55%,#eef1f5) padding-box,linear-gradient(150deg,#d7dde6,#a9b4c3 45%,#e3e8ee 70%,#9ea9b9) border-box}
+.selected.gold{border-width:3px;background:linear-gradient(160deg,#fff5d9,#fffaeb 45%,#fffdf6) padding-box,linear-gradient(150deg,#f3d488,#d9a63a 40%,#f5dd9c 65%,#cf9a2e) border-box}
+.switch{font-size:14px;font-weight:600}
+.price-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #edf1f6;font-size:15px;color:var(--text)}
+.price-row strong{text-align:right;color:var(--navy);font-weight:800;font-variant-numeric:tabular-nums}
+.highlight{border-radius:14px;padding:16px 18px;margin:18px 0;background:#f1f5fb}
+.highlight.silver{background:linear-gradient(160deg,#f7f9fb,#eceff4)}.highlight.gold{background:linear-gradient(160deg,#fff3d1,#ffe9ad)}
+.highlight b{display:block;font-size:14px;font-weight:600;color:var(--muted)}.highlight.gold b{color:var(--gold-ink)}
+.highlight strong{display:block;margin-top:2px;font-size:36px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--navy)}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:12px;background:#081d3f;color:#fff;font:inherit;font-size:18px;font-weight:800;letter-spacing:-.01em;padding:14px 18px;cursor:pointer;box-shadow:0 10px 22px rgba(8,29,63,.22);transition:background-color .15s,transform .15s}
+.cta:hover{background:#10305f}.cta:active{transform:scale(.985)}
+.cta.gold{background:var(--gold-btn);color:var(--navy);box-shadow:0 10px 22px rgba(186,130,0,.25)}.cta.gold:hover{background:var(--gold-btn-h)}
+.cta:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.muted{color:var(--muted);font-size:14px}
+.notice{padding:14px 16px;border-radius:12px;margin:0 0 18px;background:#fff4f2;color:#8c1d18;border:1px solid #f0c7c2;font-weight:500}
+.notice.ok{background:#ecf8f0;color:#14532d;border-color:#bfe3cb}
+.notify{border:1px solid var(--line);background:#f7f9fc;border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:14px}.notify p{margin:6px 0 0}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px;color:var(--navy)}
+input{display:block;width:100%;border:1.5px solid #c8d0db;border-radius:10px;padding:13px 14px;font:inherit;font-size:16px;color:var(--navy);background:#fff}
+input:focus,textarea:focus{border-color:#1d5fd6;outline:3px solid rgba(29,95,214,.18);outline-offset:0}
+.verify{max-width:560px;margin:auto}
+footer{border-top:1px solid var(--line);background:#fff;text-align:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:14px}footer a{margin:0 12px;color:var(--navy)}
+#booking{display:none}#message{display:none}#detailsStep{display:none}#payStep{display:none;margin-top:14px}
+textarea{display:block;width:100%;border:1.5px solid #c8d0db;border-radius:10px;padding:13px 14px;font:inherit;font-size:16px;color:var(--navy);resize:vertical;min-height:90px}
+input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
+.section-title{font-size:13px;font-weight:800;margin:26px 0 4px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.section-title:first-of-type{margin-top:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.grid2 label{margin-bottom:6px}
+.terms{display:flex;gap:10px;align-items:flex-start;margin:20px 0;font-size:15px;font-weight:500}.terms input{width:20px;height:20px;margin:2px 0 0;flex:none}
+.banner{padding:14px 16px;border-radius:12px;margin:0 0 18px;font-size:15px;background:#fff4f2;color:#8c1d18;border:1px solid #f0c7c2}
+.banner.ok{background:#ecf8f0;color:#14532d;border-color:#bfe3cb}
+#detailsStep input,#detailsStep textarea{scroll-margin-top:24px}
+.field-error{border-color:#c9362b!important;background:#fff5f4}.field-error-msg{color:#b42318;font-size:13px;margin:4px 0 10px}
+@media(max-width:760px){
+ .bx-head__in{min-height:0;padding-top:8px;padding-bottom:10px;gap:12px;flex-wrap:wrap}
+ .bx-logo{width:64px}
+ .bx-head__art{width:100%;opacity:.55}.bx-head__art::before{width:100%;background:linear-gradient(90deg,rgba(0,18,42,.92),rgba(0,18,42,.55))}
+ .bx-ctx{order:3;flex-basis:100%}.bx-ctx__route{font-size:18px}.bx-ctx__meta{font-size:13px}
+ .help{margin-left:auto;padding:8px 13px;font-size:13px}
+ main{padding:20px max(14px,env(safe-area-inset-right)) 28px max(14px,env(safe-area-inset-left))}
+ .layout{grid-template-columns:1fr;gap:0}.card{padding:18px;border-radius:16px;margin-bottom:14px}
+ h1{font-size:28px}.sub{font-size:15px;margin-bottom:16px}.highlight strong{font-size:32px}.grid2{grid-template-columns:1fr}
+ .detail b{min-width:108px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.cta{transition:none}}
 </style></head>
 <body>
-<header><div class="head"><div class="brand">ROAD AMERICA<small>AUTO TRANSPORT</small></div><a class="help" href="mailto:info@roadamericatransport.com">Need help?</a></div></header>
+<header class="bx-head">
+<picture class="bx-head__art" id="headArt"><source type="image/avif" srcset="/booking-assets/hero-768.avif 768w,/booking-assets/hero-1280.avif 1280w" sizes="(max-width:760px) 100vw,58vw"><source type="image/webp" srcset="/booking-assets/hero-768.webp 768w,/booking-assets/hero-1280.webp 1280w" sizes="(max-width:760px) 100vw,58vw"><img src="/booking-assets/hero-1280.webp" alt="" decoding="async" onerror="this.closest('picture').remove()"></picture>
+<div class="bx-head__in">
+<a class="bx-logo" id="brandLogo" href="https://roadamericatransport.com"><picture><source type="image/avif" srcset="/booking-assets/logo-200.avif 1x,/booking-assets/logo-400.avif 2x"><source type="image/webp" srcset="/booking-assets/logo-200.webp 1x,/booking-assets/logo-400.webp 2x"><img src="/booking-assets/logo-200.webp" width="200" height="160" alt="Road America Auto Transport" onerror="var a=this.closest('a');a.classList.add('is-text');a.innerHTML='<b>ROAD AMERICA</b><span>AUTO TRANSPORT</span>';a.setAttribute('aria-label','Road America Auto Transport')"></picture></a>
+<div class="bx-ctx"><span class="bx-ctx__route" id="ctxRoute"></span><span class="bx-ctx__meta"><span id="ctxVehicle"></span><span id="ctxSep" aria-hidden="true"></span>Quote <strong id="refTop">—</strong></span></div>
+<a class="help" href="tel:+17546005772">Need help?<span class="sr"> Call (754) 600-5772</span></a>
+</div>
+</header>
 <main><h1 id="headline">Review your booking.</h1><p class="sub">Confirm your selection to continue with your secure booking process.</p>
-<p class="reference">Quote reference: <strong id="refTop">—</strong></p>
 <section class="card verify" id="verify"><h2>Find your quote</h2><p>Enter the email address used for your quote to review the booking details.</p>
 <form id="lookupForm"><label for="ref">Quote reference</label><input id="ref" name="ref" required pattern="RA-[0-9]{5,12}" placeholder="RA-100210" autocomplete="off">
 <label for="email">Email address</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><p><button class="cta" id="lookupBtn">Review booking</button></p></form></section>
@@ -104,7 +186,7 @@
   el.textContent = text; el.style.display = 'block';
  }
  function showBooking(data) {
-  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=transportLabel(data.transport);$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=pickupWindowLabel(data.pickupWindow);
+  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=transportLabel(data.transport);$('ctxRoute').textContent=data.pickup&&data.delivery?`${data.pickup} → ${data.delivery}`:'';$('ctxVehicle').textContent=[data.vehicle,transportLabel(data.transport)].filter(v=>v&&v!=='—').join(' · ');$('ctxSep').textContent=$('ctxVehicle').textContent?' · ':'';$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=pickupWindowLabel(data.pickupWindow);
   $('packageName').textContent=pkg==='silver'?'Silver Cash Discount':'Gold All-Inclusive';$('packageDescription').textContent=pkg==='silver'?'Pay the carrier balance directly at delivery.':'All-inclusive booking with no carrier balance at delivery.';
   $('selection').classList.add(pkg);$('total').textContent=money(data.total);$('fee').textContent=money(data.fee);$('carrier').textContent=money(data.carrier);
   $('feeLabel').textContent=pkg==='silver'?'Payable to Road America':'All-inclusive amount';$('highlightLabel').textContent=pkg==='silver'?'Payable to Road America (authorized at booking)':'All-inclusive amount (authorized at booking)';showBrokerFeeNote();showRenewal(data);displayedAmountCents=Math.round(Number(data.fee)*100);$('highlightAmount').textContent=money(data.fee);
