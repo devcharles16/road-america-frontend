@@ -57,7 +57,6 @@ input{display:block;width:100%;border:1.5px solid #c8d0db;border-radius:10px;pad
 input:focus,textarea:focus{border-color:#1d5fd6;outline:3px solid rgba(29,95,214,.18);outline-offset:0}
 .verify{max-width:560px;margin:auto}
 footer{border-top:1px solid var(--line);background:#fff;text-align:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-size:14px}footer a{margin:0 12px;color:var(--navy)}
-#booking{display:none}#message{display:none}#detailsStep{display:none}#payStep{display:none;margin-top:14px}
 textarea{display:block;width:100%;border:1.5px solid #c8d0db;border-radius:10px;padding:13px 14px;font:inherit;font-size:16px;color:var(--navy);resize:vertical;min-height:90px}
 input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
 .section-title{font-size:13px;font-weight:800;margin:26px 0 4px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.section-title:first-of-type{margin-top:8px}
@@ -78,6 +77,65 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  h1{font-size:28px}.sub{font-size:15px;margin-bottom:16px}.highlight strong{font-size:32px}.grid2{grid-template-columns:1fr}
  .detail b{min-width:108px;font-size:14px}
 }
+[hidden]{display:none!important}
+#booking{display:none;grid-template-columns:minmax(0,1fr)}#message{display:none}#confirmView{display:none}
+h1:focus{outline:none}
+/* Four-step booking: progress, steps, choices, summaries (Release 2). */
+.bx-steps{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;counter-reset:s}
+.bx-steps li{counter-increment:s;display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600;color:#64748b}
+.bx-steps li::before{content:"";height:5px;border-radius:5px;background:#d5dde8}
+.bx-steps li span::before{content:counter(s) ". "}
+.bx-steps li.done{color:var(--navy)}.bx-steps li.done::before{background:var(--green)}
+.bx-steps li.now{color:var(--navy);font-weight:800}.bx-steps li.now::before{background:var(--navy)}
+.bx-step[hidden]{display:none}
+.bx-actions{display:flex;gap:12px;align-items:center;margin-top:22px}.bx-actions .cta{flex:1}
+.bx-back{flex:none;min-height:56px;padding:0 20px;border-radius:12px;border:2px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.bx-back:hover{background:#f1f5fb}
+.bx-choice{display:grid;gap:10px;margin:4px 0 6px;border:0;padding:0}.bx-choice legend{font-size:14px;font-weight:600;margin:0 0 8px;padding:0}
+.bx-choice label{display:flex;gap:12px;align-items:flex-start;margin:0;padding:14px 16px;border:1.5px solid #c8d0db;border-radius:12px;font-weight:600;cursor:pointer;background:#fff}
+.bx-choice label:has(input:checked){border-color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset;background:#f7f9fc}
+.bx-choice input{width:20px;height:20px;margin:1px 0 0;flex:none}
+.bx-choice small{display:block;font-weight:500;color:var(--muted);margin-top:2px}
+.bx-pkg{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.bx-pkg h2{margin:0}
+.bx-terms{margin:0 0 16px;padding:16px 18px;border-radius:14px;background:#f1f5fb;border:1px solid #dbe4f0}
+.bx-terms h3{margin:0 0 8px;font-size:16px;font-weight:800}.bx-terms ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px;color:var(--text)}
+.bx-terms p{margin:10px 0 0}
+.bx-renewal{font-size:15px!important;color:#5b4106!important;background:#fff8e6;border:1.5px solid #ecc76f;border-radius:12px;padding:12px 14px}
+.bx-sum{display:grid}.bx-sum section{padding:14px 0;border-bottom:1px solid #edf1f6}.bx-sum section:last-child{border-bottom:0}
+.bx-sum header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}.bx-sum h3{margin:0;font-size:16px}
+.bx-sum p{margin:0;color:var(--text)}.bx-edit{font:inherit;font-size:14px;font-weight:700;color:#1e3a6b;background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.bx-sum .detail{padding:6px 0;border:0}
+/* Pricing on the pickup and delivery steps: a card on desktop, a compact expandable bar on phones. */
+.bx-price{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 10px 28px rgba(15,31,61,.07);position:sticky;top:16px}
+.bx-price summary{list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:800;font-size:18px;color:var(--navy);pointer-events:none}
+.bx-price summary::-webkit-details-marker{display:none}
+.bx-price__now{font-variant-numeric:tabular-nums;white-space:nowrap}.bx-price__now small{font-size:13px;font-weight:600;color:var(--muted)}
+.bx-price.gold{background:linear-gradient(160deg,#fff5d9,#fffdf6)}
+.bx-mini{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;font-size:15px;color:var(--text);border-bottom:1px solid #edf1f6}.bx-mini:last-of-type{border-bottom:0}
+.bx-mini strong{color:var(--navy);font-variant-numeric:tabular-nums}
+.bx-price__body{margin-top:10px}.bx-price__body p{margin:10px 0 0}
+.bx-saved{margin:12px 0 0}
+/* Confirmation */
+.bx-conf{max-width:860px;margin:0 auto}main.is-confirmed{max-width:908px}
+.bx-lead{font-size:19px;color:var(--navy);margin:0 0 6px;font-weight:700}.bx-lead+p{margin-top:0;color:var(--text);font-size:17px}
+.bx-time{list-style:none;margin:6px 0 0;padding:0}.bx-time li{position:relative;padding:0 0 20px 40px;color:var(--muted)}
+.bx-time li::before{content:"";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;border:2.5px solid #c8d0db;background:#fff;box-sizing:border-box}
+.bx-time li::after{content:"";position:absolute;left:11px;top:27px;bottom:2px;width:2px;background:var(--line)}.bx-time li:last-child::after{display:none}
+.bx-time li b{display:block;color:var(--navy)}.bx-time li.done::before{background:#16a34a;border-color:#16a34a}
+.bx-time li.done::after{background:#16a34a}.bx-time li.now::before{border-color:#1d5fd6;box-shadow:0 0 0 4px rgba(29,95,214,.15)}
+.bx-time li.done b::after{content:" ✓";color:var(--green)}
+.bx-links{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:6px}.bx-links a{font-weight:700}
+@media(min-width:761px){.bx-side{position:relative}}
+@media(max-width:760px){
+ .bx-steps{margin-bottom:16px}.bx-steps li{font-size:12px}
+ .bx-actions{flex-direction:column-reverse;align-items:stretch}.bx-back{min-height:48px}
+ .bx-side{order:-1}
+ .bx-price{position:static;padding:14px 16px;border-radius:14px;margin-bottom:14px}
+ .bx-price summary{pointer-events:auto;cursor:pointer;font-size:16px}
+ .bx-price summary::after{content:"";width:9px;height:9px;border:solid var(--navy);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:0 2px 0 4px;align-self:center;flex:none}
+ .bx-price[open] summary::after{transform:rotate(-135deg)}
+ .bx-price summary .bx-price__name{flex:1;min-width:0}
+}
 @media(prefers-reduced-motion:reduce){.cta{transition:none}}
 </style></head>
 <body>
@@ -89,40 +147,90 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
 <a class="help" href="tel:+17546005772">Need help?<span class="sr"> Call (754) 600-5772</span></a>
 </div>
 </header>
-<main><h1 id="headline">Review your booking.</h1><p class="sub">Confirm your selection to continue with your secure booking process.</p>
+<main><h1 id="headline" tabindex="-1">Review your booking.</h1><p class="sub" id="subline">Confirm your selection to continue with your secure booking process.</p>
 <section class="card verify" id="verify"><h2>Find your quote</h2><p>Enter the email address used for your quote to review the booking details.</p>
 <form id="lookupForm"><label for="ref">Quote reference</label><input id="ref" name="ref" required pattern="RA-[0-9]{5,12}" placeholder="RA-100210" autocomplete="off">
 <label for="email">Email address</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com"><p><button class="cta" id="lookupBtn">Review booking</button></p></form></section>
 <div id="message" class="notice" role="status"></div>
-<section id="booking" class="layout"><div><div class="card"><h2>Shipment summary</h2><div class="details"><div class="detail"><b>Vehicle</b><span id="vehicle"></span></div><div class="detail"><b>Transport</b><span id="transport"></span></div><div class="detail"><b>Route</b><span id="route"></span></div><div class="detail"><b>Pickup window</b><span id="window"></span></div></div></div><div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Selected package</h2><a class="switch" id="switch" href="#">Change package</a></div><div id="selection" class="selected" style="margin-top:16px"><h3 id="packageName"></h3><p id="packageDescription"></p></div></div></div>
-<div class="card"><h2>Price summary</h2><div class="price-row"><span>Total transport price</span><strong id="total"></strong></div><div class="price-row"><span id="feeLabel">Booking fee authorization</span><strong id="fee"></strong></div><div class="price-row"><span>Pay carrier at delivery</span><strong id="carrier"></strong></div><div class="highlight" id="highlight"><b id="highlightLabel">Booking fee authorization</b><strong id="highlightAmount"></strong></div><p class="muted" id="brokerFeeNote"></p><p class="muted" id="renewalNote" style="display:none"></p><p class="muted">After you select your package, you'll provide pickup and delivery details before continuing to a secure payment authorization. Your card will be authorized for the amount shown above, not charged. We charge it only after a carrier accepts your shipment and we confirm the carrier assignment. Your bank may temporarily reserve this amount. A reservation is not a completed charge, but it may reduce your available funds until it is charged or released. Cancellation and refund conditions apply, as described in our <a href="https://roadamericatransport.com/terms" target="_blank" rel="noopener">Terms</a>.</p><div class="notify" id="notifyBox" style="display:none"><b>Shipment notifications</b><p>We'll send your booking confirmation and shipment updates to <strong id="maskedEmail"></strong>.</p><p class="muted">Incorrect email address? <a href="mailto:info@roadamericatransport.com">Contact us</a> or call <a href="tel:+17546005772">(754) 600-5772</a> for assistance.</p></div><button id="confirm" class="cta">Confirm selection</button>
-<p class="muted" style="text-align:center">You will receive a confirmation of your selection.</p></div></section>
-<section id="detailsStep">
-<div class="card"><div id="detailsBanner"></div>
-<h2 id="detailsHeading">Complete your pickup &amp; delivery details</h2>
-<div class="section-title">Pickup details</div>
-<div class="grid2"><div><label for="pickupAddress">Street address</label><input id="pickupAddress" required autocomplete="address-line1" placeholder="e.g., 123 Main Street"></div><div><label for="pickupUnit">Apt / suite / unit (optional)</label><input id="pickupUnit" autocomplete="address-line2" placeholder="Apt, Suite, or Unit #"></div></div>
-<div class="grid2"><div><label for="pickupCity">City</label><input id="pickupCity" required autocomplete="address-level2"></div><div><label for="pickupState">State</label><input id="pickupState" required autocomplete="address-level1" maxlength="2" placeholder="FL"></div></div>
-<label for="pickupZip">ZIP code</label><input id="pickupZip" required autocomplete="postal-code" inputmode="numeric" placeholder="5-digit ZIP code">
-<div class="grid2"><div><label for="pickupContactName">Pickup contact name</label><input id="pickupContactName" required autocomplete="name" placeholder="First and last name"></div><div><label for="pickupContactPhone">Pickup contact phone</label><input id="pickupContactPhone" required type="tel" autocomplete="tel" placeholder="(555) 555-0123"></div></div>
+<section id="booking">
+<ol class="bx-steps" id="progress" aria-label="Booking progress"><li data-step="1"><span>Review</span></li><li data-step="2"><span>Pickup</span></li><li data-step="3"><span>Delivery</span></li><li data-step="4"><span>Authorize</span></li></ol>
 
-<div class="section-title">Delivery details</div>
-<div class="grid2"><div><label for="deliveryAddress">Street address</label><input id="deliveryAddress" required autocomplete="address-line1" placeholder="e.g., 123 Main Street"></div><div><label for="deliveryUnit">Apt / suite / unit (optional)</label><input id="deliveryUnit" autocomplete="address-line2" placeholder="Apt, Suite, or Unit #"></div></div>
-<div class="grid2"><div><label for="deliveryCity">City</label><input id="deliveryCity" required autocomplete="address-level2"></div><div><label for="deliveryState">State</label><input id="deliveryState" required autocomplete="address-level1" maxlength="2" placeholder="TX"></div></div>
-<label for="deliveryZip">ZIP code</label><input id="deliveryZip" required autocomplete="postal-code" inputmode="numeric" placeholder="5-digit ZIP code">
-<div class="grid2"><div><label for="deliveryContactName">Delivery contact name</label><input id="deliveryContactName" required autocomplete="name" placeholder="First and last name"></div><div><label for="deliveryContactPhone">Delivery contact phone</label><input id="deliveryContactPhone" required type="tel" autocomplete="tel" placeholder="(555) 555-0123"></div></div>
+<!-- Shared blocks: the script moves them into the step being shown. -->
+<div hidden id="sharedBlocks">
+<div class="card" id="pkgCard"><div class="bx-pkg"><h2>Your package</h2><a class="switch" id="switch" href="#">Change package</a></div>
+<div id="selection" class="selected"><h3 id="packageName"></h3><p id="packageDescription"></p></div>
+<div class="price-row" style="margin-top:10px"><span>Pickup timeframe</span><strong id="window"></strong></div>
+<div class="price-row"><span>Total transportation cost</span><strong id="total"></strong></div>
+<div class="price-row"><span id="carrierLabel">Pay carrier at delivery</span><strong id="carrier"></strong></div>
+<div class="highlight" id="highlight"><b id="highlightLabel">Authorized at booking (not charged)</b><strong id="highlightAmount"></strong></div></div>
+<div class="bx-terms" id="termsBox"><h3>Authorization and cancellation</h3><ul>
+<li>Your card will be <strong>authorized for <span id="termsAmount"></span>, not charged</strong>. We charge it only after a carrier accepts your shipment and we confirm the carrier assignment.</li>
+<li>Your bank may temporarily reserve this amount. A reservation is not a completed charge, but it may reduce your available funds until it is charged or released.</li>
+<li id="termsCarrier">You pay the carrier <strong id="termsCarrierAmount"></strong> directly at delivery.</li>
+<li>Cancellation and refund conditions apply, as described in our <a href="https://roadamericatransport.com/terms" target="_blank" rel="noopener">Terms</a>.</li></ul>
+<p class="muted" id="brokerFeeNote"></p><p class="muted bx-renewal" id="renewalNote" style="display:none"></p></div>
+<details class="bx-price" id="sideSum"><summary><span class="bx-price__name" id="sideName"></span><span class="bx-price__now"><span id="sideNow"></span> <small>authorized</small></span></summary>
+<div class="bx-price__body"><div class="bx-mini" id="sideTotalRow"><span>Total transportation cost</span><strong id="sideTotal"></strong></div><div class="bx-mini"><span id="sideNowLabel">Authorized at booking</span><strong id="sideNow2"></strong></div><div class="bx-mini" id="sideCarrierRow"><span id="sideCarrierLabel"></span><strong id="sideCarrier"></strong></div>
+<p class="muted">Authorized, not charged, until a carrier is confirmed.</p></div></details>
+</div>
 
+<section class="bx-step" id="step1" data-step="1" hidden><div class="layout"><div id="s1Pkg"></div><div><div id="s1Terms"></div>
+<div class="notify" id="notifyBox" style="display:none"><b>Shipment notifications</b><p>We'll send your booking confirmation and shipment updates to <strong id="maskedEmail"></strong>.</p><p class="muted">Incorrect email address? <a href="mailto:info@roadamericatransport.com">Contact us</a> or call <a href="tel:+17546005772">(754) 600-5772</a> for assistance.</p></div>
+<button id="confirm" class="cta">Continue to pickup details <span aria-hidden="true">→</span></button></div></div></section>
+
+<form id="detailsStep" novalidate>
+<section class="bx-step" id="step2" data-step="2" hidden><div class="layout"><div class="card">
+<h2>Pickup contact</h2>
+<fieldset class="bx-choice" id="pickupChoice"><legend class="sr">Who is the pickup contact?</legend>
+<label id="pickupSelfOpt"><input type="radio" name="pickupContact" value="self"><span>I am the pickup contact<small id="pickupSelfText"></small></span></label>
+<label><input type="radio" name="pickupContact" value="other"><span>Someone else<small>Enter their name and mobile number</small></span></label></fieldset>
+<div class="grid2" id="pickupContactFields"><div><label for="pickupContactName">Pickup contact name</label><input id="pickupContactName" autocomplete="name" placeholder="First and last name"></div><div><label for="pickupContactPhone">Pickup contact phone</label><input id="pickupContactPhone" type="tel" autocomplete="tel" placeholder="(555) 555-0123"></div></div>
+<div class="section-title">Pickup address</div>
+<div class="grid2"><div><label for="pickupAddress">Street address</label><input id="pickupAddress" required autocomplete="section-pickup address-line1" placeholder="e.g., 123 Main Street"></div><div><label for="pickupUnit">Apt / suite / unit (optional)</label><input id="pickupUnit" autocomplete="section-pickup address-line2" placeholder="Apt, Suite, or Unit #"></div></div>
+<div class="grid2"><div><label for="pickupCity">City</label><input id="pickupCity" required autocomplete="section-pickup address-level2"></div><div class="grid2" style="grid-template-columns:1fr 1.2fr"><div><label for="pickupState">State</label><input id="pickupState" required autocomplete="section-pickup address-level1" maxlength="2" placeholder="FL"></div><div><label for="pickupZip">ZIP code</label><input id="pickupZip" required autocomplete="section-pickup postal-code" inputmode="numeric" placeholder="5-digit ZIP code"></div></div></div>
 <div class="section-title">Vehicle availability &amp; instructions</div>
 <label for="vehicleAvailableDate">Earliest date your vehicle is available for pickup</label><input id="vehicleAvailableDate" required type="date" placeholder="MM/DD/YYYY">
 <label for="specialInstructions">Special instructions or transporter access restrictions (optional)</label><textarea id="specialInstructions" placeholder="e.g., Gated community, call before arrival"></textarea>
+<div class="bx-actions"><button type="button" class="bx-back" data-back>Back</button><button type="button" class="cta" id="pickupNext">Continue to delivery details <span aria-hidden="true">→</span></button></div>
+</div><aside class="bx-side" id="s2Side"></aside></div></section>
 
-<div class="section-title">Review &amp; terms</div>
-<p class="muted">By submitting, you confirm the pickup and delivery details above are accurate to the best of your knowledge.</p>
-<label class="terms" for="termsAccepted"><input id="termsAccepted" required type="checkbox"><span>I accept the <a href="https://roadamericatransport.com/terms" target="_blank" rel="noopener">Booking Terms &amp; Conditions</a>.</span></label>
-<button id="detailsSubmit" class="cta">Submit booking details</button>
-<div id="payStep"><button id="payBtn" class="cta">Proceed to secure payment authorization</button></div>
-<p class="muted" style="text-align:center">You can update these details any time before payment authorization. Once authorized, contact our team to request changes; we will explain any change to your price or other material terms and ask for your approval.</p>
+<section class="bx-step" id="step3" data-step="3" hidden><div class="layout"><div class="card">
+<h2>Delivery contact</h2>
+<fieldset class="bx-choice" id="deliveryChoice"><legend class="sr">Who is the delivery contact?</legend>
+<label id="deliverySelfOpt"><input type="radio" name="deliveryContact" value="self"><span>I am the delivery contact<small id="deliverySelfText"></small></span></label>
+<label><input type="radio" name="deliveryContact" value="same"><span>Same contact as pickup<small id="deliverySameText">Uses the pickup contact only, never the pickup address</small></span></label>
+<label><input type="radio" name="deliveryContact" value="other"><span>Someone else<small>Enter their name and mobile number</small></span></label></fieldset>
+<div class="grid2" id="deliveryContactFields"><div><label for="deliveryContactName">Delivery contact name</label><input id="deliveryContactName" autocomplete="name" placeholder="First and last name"></div><div><label for="deliveryContactPhone">Delivery contact phone</label><input id="deliveryContactPhone" type="tel" autocomplete="tel" placeholder="(555) 555-0123"></div></div>
+<div class="section-title">Delivery address</div>
+<div class="grid2"><div><label for="deliveryAddress">Street address</label><input id="deliveryAddress" required autocomplete="section-delivery address-line1" placeholder="e.g., 123 Main Street"></div><div><label for="deliveryUnit">Apt / suite / unit (optional)</label><input id="deliveryUnit" autocomplete="section-delivery address-line2" placeholder="Apt, Suite, or Unit #"></div></div>
+<div class="grid2"><div><label for="deliveryCity">City</label><input id="deliveryCity" required autocomplete="section-delivery address-level2"></div><div class="grid2" style="grid-template-columns:1fr 1.2fr"><div><label for="deliveryState">State</label><input id="deliveryState" required autocomplete="section-delivery address-level1" maxlength="2" placeholder="TX"></div><div><label for="deliveryZip">ZIP code</label><input id="deliveryZip" required autocomplete="section-delivery postal-code" inputmode="numeric" placeholder="5-digit ZIP code"></div></div></div>
+<div class="bx-actions"><button type="button" class="bx-back" data-back>Back</button><button type="button" class="cta" id="deliveryNext">Review and authorize <span aria-hidden="true">→</span></button></div>
+</div><aside class="bx-side" id="s3Side"></aside></div></section>
+
+<section class="bx-step" id="step4" data-step="4" hidden><div class="layout"><div class="card">
+<div id="detailsBanner"></div>
+<h2>Booking summary</h2>
+<div class="bx-sum">
+<section><header><h3>Shipment</h3></header><div class="detail"><b>Vehicle</b><span id="vehicle"></span></div><div class="detail"><b>Transport</b><span id="transport"></span></div><div class="detail"><b>Route</b><span id="route"></span></div></section>
+<section><header><h3>Pickup</h3><button type="button" class="bx-edit" data-edit="2">Edit<span class="sr"> pickup details</span></button></header><p id="sumPickup"></p></section>
+<section><header><h3>Delivery</h3><button type="button" class="bx-edit" data-edit="3">Edit<span class="sr"> delivery details</span></button></header><p id="sumDelivery"></p></section>
 </div>
+<div id="s4Terms"></div>
+<p class="muted">By continuing, you confirm the pickup and delivery details above are accurate to the best of your knowledge.</p>
+<label class="terms" for="termsAccepted"><input id="termsAccepted" required type="checkbox"><span>I accept the <a href="https://roadamericatransport.com/terms" target="_blank" rel="noopener">Booking Terms &amp; Conditions</a>.</span></label>
+<button type="button" id="payBtn" class="cta">Continue to secure authorization <span aria-hidden="true">→</span></button>
+<p class="muted" style="text-align:center;margin-top:10px" id="payNote">Next: Stripe's secure page. Your card will be authorized for <span id="payNoteAmount"></span>, not charged.</p>
+<div class="bx-actions" style="margin-top:6px"><button type="button" class="bx-back" data-back>Back</button></div>
+<p class="muted" style="text-align:center">You can update these details any time before payment authorization. Once authorized, contact our team to request changes; we will explain any change to your price or other material terms and ask for your approval.</p>
+</div><aside class="bx-side" id="s4Pkg"></aside></div></section>
+</form>
+</section>
+
+<section id="confirmView" class="bx-conf" aria-labelledby="headline">
+<p class="bx-lead" id="confLead"></p><p id="confText"></p>
+<div class="layout" style="margin-top:22px"><div class="card"><h2>What happens next</h2><ol class="bx-time" id="timeline"></ol></div>
+<div><div class="card"><h2>Your booking</h2><div class="details"><div class="detail"><b>Package</b><span id="confPackage"></span></div><div class="detail"><b id="confAmountLabel">Authorized</b><span id="confAmount"></span></div><div class="detail" id="confCarrierRow"><b>At delivery</b><span id="confCarrier"></span></div></div></div>
+<div class="notify"><b>Updates</b><p id="confNotify">We'll email you as soon as your carrier assignment is confirmed.</p><div class="bx-links"><a id="trackLink" href="https://roadamericatransport.com/track">Track your shipment</a><a href="tel:+17546005772">Call (754) 600-5772</a><a href="mailto:info@roadamericatransport.com">Email us</a></div></div></div></div>
 </section>
 </main><footer><a href="https://roadamericatransport.com">Website</a><a href="mailto:info@roadamericatransport.com">Contact us</a><a href="https://roadamericatransport.com/terms">Terms &amp; Conditions</a></footer>
 <script>
@@ -136,6 +244,7 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  // Sent with requests for journey analytics only; the server treats anything else as unknown.
  const src = (params.get('src') || '').slice(0, 10);
  const returningFromSuccess = params.get('payment') === 'success';
+ const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
  $('headline').textContent = `Review your ${title} booking.`;
  $('ref').value = params.get('quote') || '';
  $('refTop').textContent = $('ref').value || '—';
@@ -156,7 +265,15 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  let verifiedEmail = '';
  let activeToken = '';
  let displayedAmountCents = null;
+ let quote = null;              // the booking lookup response
+ let contactOnFile = null;      // masked { name, phone } of the customer's own contact, or null
+ let selectionConfirmed = false;
+ let step = 1, maxStep = 1;
+ let saved = null;              // { status, pending } of the booking details on file
+ let dirty = true;              // the form differs from what is on file
+ let busy = false;              // a save or authorization request is running
  function msg(s,ok=false){$('message').textContent=s;$('message').className=ok?'notice ok':'notice';$('message').style.display='block'}
+ function clearMsg(){$('message').style.display='none'}
  // Gold-only shipments (U.S. Virgin Islands deliveries): the server refuses
  // Silver. Show its message plus a link to the Gold page for the same link.
  function goldOnlyMsg(text){
@@ -171,6 +288,7 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  const PICKUP_WINDOW_LABELS = {asap_1_3:'ASAP (1–3 days)',this_week:'This week',next_1_2_weeks:'Next 1–2 weeks',flexible:'Flexible / No rush'};
  const pickupWindowLabel = v => {const k=String(v??'').trim();return PICKUP_WINDOW_LABELS[k]||k||'To be confirmed';};
  const transportLabel = v => {const s=String(v??'').trim();const l=s.toLowerCase();return l.startsWith('open')?'Open carrier':l.startsWith('encl')?'Enclosed carrier':s||'—';};
+ const packageName = pkg === 'silver' ? 'Silver Cash Discount' : 'Gold All-Inclusive';
 
  function showBrokerFeeNote() {
   $('brokerFeeNote').textContent = `Road America's broker fee is included in the ${pkg === 'silver' ? 'amount payable to Road America' : 'all-inclusive amount'}, not an additional charge. It is based on your route mileage. If you cancel after a carrier assignment is confirmed, our team calculates the broker fee for your shipment and refunds the rest, as described in our Terms.`;
@@ -186,11 +304,20 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
   el.textContent = text; el.style.display = 'block';
  }
  function showBooking(data) {
-  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=transportLabel(data.transport);$('ctxRoute').textContent=data.pickup&&data.delivery?`${data.pickup} → ${data.delivery}`:'';$('ctxVehicle').textContent=[data.vehicle,transportLabel(data.transport)].filter(v=>v&&v!=='—').join(' · ');$('ctxSep').textContent=$('ctxVehicle').textContent?' · ':'';$('route').textContent=`${data.pickup||'—'} to ${data.delivery||'—'}`;$('window').textContent=pickupWindowLabel(data.pickupWindow);
-  $('packageName').textContent=pkg==='silver'?'Silver Cash Discount':'Gold All-Inclusive';$('packageDescription').textContent=pkg==='silver'?'Pay the carrier balance directly at delivery.':'All-inclusive booking with no carrier balance at delivery.';
-  $('selection').classList.add(pkg);$('total').textContent=money(data.total);$('fee').textContent=money(data.fee);$('carrier').textContent=money(data.carrier);
-  $('feeLabel').textContent=pkg==='silver'?'Payable to Road America':'All-inclusive amount';$('highlightLabel').textContent=pkg==='silver'?'Payable to Road America (authorized at booking)':'All-inclusive amount (authorized at booking)';showBrokerFeeNote();showRenewal(data);displayedAmountCents=Math.round(Number(data.fee)*100);$('highlightAmount').textContent=money(data.fee);
-  $('highlight').classList.add(pkg);$('confirm').classList.add(pkg);$('confirm').textContent=`Confirm ${title} selection`;
+  quote = data;
+  $('refTop').textContent=data.reference;$('vehicle').textContent=data.vehicle||'—';$('transport').textContent=transportLabel(data.transport);$('ctxRoute').textContent=data.pickup&&data.delivery?`${data.pickup} → ${data.delivery}`:'';$('ctxVehicle').textContent=[data.vehicle,transportLabel(data.transport)].filter(v=>v&&v!=='—').join(' · ');$('ctxSep').textContent=$('ctxVehicle').textContent?' · ':'';$('route').textContent=`${data.pickup||'—'} → ${data.delivery||'—'}`;$('window').textContent=pickupWindowLabel(data.pickupWindow);
+  $('packageName').textContent=packageName;$('packageDescription').textContent=pkg==='silver'?'Lower total. Pay the carrier balance directly at delivery.':'One all-inclusive price. Nothing due to the carrier at delivery.';
+  $('selection').classList.add(pkg);$('total').textContent=money(data.total);$('carrier').textContent=money(data.carrier);
+  $('carrierLabel').textContent=pkg==='silver'?'Pay carrier at delivery':'Due at delivery';
+  showBrokerFeeNote();showRenewal(data);displayedAmountCents=Math.round(Number(data.fee)*100);
+  const now = money(data.fee);
+  $('highlightAmount').textContent=now;$('termsAmount').textContent=now;$('payNoteAmount').textContent=now;
+  $('termsCarrierAmount').textContent=money(data.carrier);$('termsCarrier').style.display=pkg==='silver'?'':'none';
+  $('highlight').classList.add(pkg);
+  // Compact pricing on the pickup and delivery steps.
+  $('sideSum').classList.add(pkg);$('sideName').textContent=packageName;$('sideNow').textContent=now;$('sideNow2').textContent=now;$('sideTotal').textContent=money(data.total);
+  $('sideCarrierLabel').textContent=pkg==='silver'?'Pay carrier at delivery':'Due at delivery';$('sideCarrier').textContent=money(data.carrier);
+  for (const id of ['confirm','pickupNext','deliveryNext','payBtn']) $(id).classList.add(pkg);
   $('verify').style.display='none';$('booking').style.display='grid';
   // Only one package can be booked for this quote: no "Change package" link.
   if (data.goldOnly || (Array.isArray(data.eligiblePackages) && data.eligiblePackages.length < 2)) $('switch').style.display='none';
@@ -198,21 +325,113 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
   // fee details (owner requirement). The authorization amount stays visible.
   if (data.goldOnly) {
    $('total').closest('.price-row').style.display='none';
-   $('fee').closest('.price-row').style.display='none';
    $('carrier').closest('.price-row').style.display='none';
    $('brokerFeeNote').style.display='none';
+   $('termsCarrier').style.display='none';
+   $('sideTotalRow').style.display='none';$('sideCarrierRow').style.display='none';
    $('highlightLabel').textContent='Total transportation price (authorized at booking)';
+   $('sideNowLabel').textContent='Total transportation price (authorized at booking)';
   }
   // Shipment notifications: the masked address the server has on file (never the full address).
   if (data.maskedEmail) { $('maskedEmail').textContent = data.maskedEmail; $('notifyBox').style.display = 'block'; }
+  // "I am the contact": only the masked name and phone ever reach this page; the server fills in the real ones.
+  contactOnFile = data.contactOnFile && data.contactOnFile.name && data.contactOnFile.phone ? data.contactOnFile : null;
+  if (contactOnFile) {
+   const who = `We'll use the name and phone on your quote: ${contactOnFile.name}, ${contactOnFile.phone}`;
+   $('pickupSelfText').textContent = who; $('deliverySelfText').textContent = `${contactOnFile.name}, ${contactOnFile.phone}`;
+  } else {
+   $('pickupSelfOpt').remove(); $('deliverySelfOpt').remove();
+  }
+  setContactMode('pickup', contactOnFile ? 'self' : 'other');
+  setContactMode('delivery', 'same');
   prefillFromQuote(data);
+  goTo(1, { replace: true, focus: false });
+ }
+
+ // ---------------- Steps ----------------
+ const STEP_TEXT = {
+  1: () => [`Review your ${title} booking`, 'Check your package, then add pickup and delivery details.'],
+  2: () => ['Pickup details', 'Where should the carrier collect your vehicle?'],
+  3: () => ['Delivery details', 'Where should your vehicle be delivered?'],
+  4: () => ['Review and authorize', 'Check everything once. You can edit any section.'],
+ };
+ const stepSent = {};
+ // Journey analytics: the pickup and delivery steps reached (the server records each once per quote).
+ function trackStep(name) {
+  if (!activeToken || stepSent[name]) return;
+  stepSent[name] = true;
+  post('/book/api/booking-step-by-token', { token: activeToken, step: name, package: pkg, src }).catch(() => {});
+ }
+ function place(blockId, hostId) { const host = $(hostId); if (host && $(blockId).parentNode !== host) host.append($(blockId)); }
+ function goTo(n, { replace = false, push = !replace, focus = true } = {}) {
+  n = Math.max(1, Math.min(n, maxStep));
+  step = n;
+  for (const s of [1,2,3,4]) $('step' + s).hidden = s !== n;
+  for (const li of $('progress').children) {
+   const s = Number(li.dataset.step);
+   li.className = s < n ? 'done' : s === n ? 'now' : '';
+   if (s === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  }
+  const [h, sub] = STEP_TEXT[n]();
+  $('headline').textContent = h; $('subline').textContent = sub;
+  if (n === 1) { place('pkgCard', 's1Pkg'); place('termsBox', 's1Terms'); }
+  if (n === 2) place('sideSum', 's2Side');
+  if (n === 3) place('sideSum', 's3Side');
+  if (n === 4) { place('pkgCard', 's4Pkg'); place('termsBox', 's4Terms'); renderSummary(); }
+  // After the package is confirmed it can't be changed online.
+  if (selectionConfirmed) $('switch').style.display = 'none';
+  if (n === 2) trackStep('pickup');
+  if (n === 3) trackStep('delivery');
+  try { if (push) history.pushState({ bxStep: n }, ''); else history.replaceState({ bxStep: n }, ''); } catch (e) { /* history unavailable */ }
+  if (focus) { window.scrollTo(0, 0); $('headline').focus({ preventScroll: true }); }
+ }
+ window.addEventListener('popstate', e => { const n = e.state && e.state.bxStep; if (n && quote && $('confirmView').style.display !== 'block') goTo(n, { push: false }); });
+ document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => goTo(step - 1)));
+ document.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => goTo(Number(b.dataset.edit))));
+ // Desktop shows the pricing card open; phones show a compact bar the customer can expand.
+ if (window.matchMedia && window.matchMedia('(min-width: 761px)').matches) $('sideSum').open = true;
+
+ // ---------------- Contacts ----------------
+ function contactMode(side) { const c = document.querySelector(`input[name="${side}Contact"]:checked`); return c ? c.value : 'other'; }
+ function setContactMode(side, mode) {
+  const input = document.querySelector(`input[name="${side}Contact"][value="${mode}"]`) || document.querySelector(`input[name="${side}Contact"][value="other"]`);
+  input.checked = true; syncContactFields(side);
+ }
+ function syncContactFields(side) {
+  const other = contactMode(side) === 'other';
+  $(side + 'ContactFields').hidden = !other;
+  if (!other) { clearFieldError(side + 'ContactName'); clearFieldError(side + 'ContactPhone'); }
+ }
+ for (const side of ['pickup', 'delivery']) document.querySelectorAll(`input[name="${side}Contact"]`).forEach(r => r.addEventListener('change', () => { syncContactFields(side); dirty = true; }));
+ // What the delivery contact resolves to when it is "same as pickup".
+ function deliveryIsSelf() { const m = contactMode('delivery'); return m === 'self' || (m === 'same' && contactMode('pickup') === 'self'); }
+ function contactText(side) {
+  const m = contactMode(side);
+  if (side === 'delivery' && m === 'same') return 'Same as pickup';
+  if (m === 'self' || (side === 'delivery' && deliveryIsSelf())) return contactOnFile ? `You (${contactOnFile.name}, ${contactOnFile.phone})` : 'You';
+  return [$(side + 'ContactName').value.trim(), $(side + 'ContactPhone').value.trim()].filter(Boolean).join(', ');
+ }
+ function addressText(side) {
+  const v = id => $(side + id).value.trim();
+  const street = [v('Address'), v('Unit')].filter(Boolean).join(', ');
+  return [street, [v('City'), [v('State').toUpperCase(), v('Zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+ }
+ function lines(el, items) {
+  el.replaceChildren();
+  items.filter(Boolean).forEach((t, i) => { if (i) el.append(document.createElement('br')); el.append(document.createTextNode(t)); });
+ }
+ function renderSummary() {
+  const date = $('vehicleAvailableDate').value;
+  const dateText = date ? new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  lines($('sumPickup'), [addressText('pickup'), dateText && `Ready from ${dateText}`, `Contact: ${contactText('pickup')}`, $('specialInstructions').value.trim() && `Instructions: ${$('specialInstructions').value.trim()}`]);
+  lines($('sumDelivery'), [addressText('delivery'), `Contact: ${contactText('delivery')}`]);
  }
 
  // Primary path: a signed link from HubSpot. No email re-entry needed.
  async function tryTokenLookup() {
   if (!token) return;
   try {
-   const r = await fetch('/book/api/lookup-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,package:pkg,src})});
+   const r = await post('/book/api/lookup-by-token',{token,package:pkg,src});
    const data = await r.json();
    if (!r.ok) {
     if (data.expired && data.reference) $('ref').value = data.reference;
@@ -229,95 +448,59 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  }
 
  // Fallback path: manual quote reference + email entry. Payment
- // authorization and the guided details step both require the signed-link
+ // authorization and the guided details steps both require the signed-link
  // token — this path can confirm a package but can't proceed past that.
  $('lookupForm').addEventListener('submit', async e => {
-  e.preventDefault(); $('lookupBtn').disabled=true;$('message').style.display='none';
+  e.preventDefault(); $('lookupBtn').disabled=true;clearMsg();
   const reference=$('ref').value.trim().toUpperCase(),email=$('email').value.trim().toLowerCase();
-  try {const r=await fetch('/book/api/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference,email,package:pkg})});const data=await r.json();if(!r.ok){if(data.goldOnly){goldOnlyMsg(data.error);return}throw Error(data.error||'Unable to retrieve quote');}
+  try {const r=await post('/book/api/lookup',{reference,email,package:pkg});const data=await r.json();if(!r.ok){if(data.goldOnly){goldOnlyMsg(data.error);return}throw Error(data.error||'Unable to retrieve quote');}
     verifiedEmail=email;activeToken='';
     showBooking(data);
   }catch(err){msg(err.message)}finally{$('lookupBtn').disabled=false}
  });
+
+ // Step 1: confirms the package (server-side "first confirmed selection wins"), then pickup details.
  $('confirm').addEventListener('click',async()=>{
-   $('confirm').disabled=true;$('message').style.display='none';
+   if (busy) return;
+   if (activeToken && selectionConfirmed) { maxStep = Math.max(maxStep, 2); goTo(2); return; }
+   busy = true; $('confirm').disabled=true; clearMsg();
    try{
      const body = activeToken ? {token:activeToken,package:pkg,src} : {reference:$('ref').value.trim().toUpperCase(),email:verifiedEmail,package:pkg};
      const endpoint = activeToken ? '/book/api/confirm-by-token' : '/book/api/confirm';
-     const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to confirm');
-     $('confirm').textContent=`${title} package selected`;
-     // Payment authorization and the guided details step both require the
-     // signed-link token — the email fallback path can confirm a package
-     // but can't proceed any further. The backend's own message (d.message)
-     // is written for the "our team will follow up" world before this form
-     // existed, so the token path replaces it with wording that actually
-     // points at the next action, instead of implying the customer should
-     // stop and wait.
+     const r=await post(endpoint,body);const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to confirm');
      if (activeToken) {
-      msg(`${title} package selected! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
-      revealDetailsStep(true);
+      selectionConfirmed = true; maxStep = Math.max(maxStep, 2);
+      goTo(2);
      } else {
+      // The email fallback can record the package but can't continue (no booking link).
+      $('confirm').textContent=`${title} package selected`;
       msg((d.message||'Your selection has been received.')+' To continue your booking, please use the original link we emailed you.',true);
+      return;
      }
    }
-   catch(err){msg(err.message);$('confirm').disabled=false}
+   catch(err){msg(err.message)}
+   finally{busy=false;if($('confirm').textContent!==`${title} package selected`)$('confirm').disabled=false}
  });
 
- // Step 2, after package confirmation: pickup/delivery/vehicle/terms.
- // Token-only — this step collects addresses and phone numbers, which the
- // backend deliberately does not accept via the email-only fallback path.
- function banner(s,ok=false){$('detailsBanner').innerHTML=`<div class="banner${ok?' ok':''}">${s}</div>`}
+ // ---------------- Booking details (token only) ----------------
+ function banner(s,ok=false){const el=$('detailsBanner');el.replaceChildren();if(!s)return;const d=document.createElement('div');d.className='banner'+(ok?' ok':'');d.setAttribute('role','status');d.textContent=s;el.append(d);}
  function setDetailsDisabled(disabled) {
-  $('detailsStep').querySelectorAll('input,textarea').forEach(el => { el.disabled = disabled; });
-  $('detailsSubmit').disabled = disabled;
+  $('detailsStep').querySelectorAll('input,textarea,button').forEach(el => { el.disabled = disabled; });
  }
- function showPayStep(){$('payStep').style.display='block'}
- function hidePayStep(){$('payStep').style.display='none'}
-
- // Makes the next action unmissable: brings the form on screen instead of
- // leaving the customer to scroll down and find it themselves. Suppressed
- // during the post-Stripe-return poll (checkPaymentReturn owns the page's
- // attention then via the top #message banner instead).
- function revealDetailsStep(scroll) {
-  $('detailsStep').style.display = 'block';
-  if (scroll) requestAnimationFrame(() => $('detailsHeading').scrollIntoView({ behavior: 'smooth', block: 'start' }));
- }
-
- // Reflects a booking_details status (from either a resume fetch or a
- // fresh submit response) into the banner, field lock state, and whether
- // the Pay button is offered. 'payment_authorized'/'posted_to_central_
- // dispatch' are both treated as finalized — upsert_booking_details()
- // itself refuses further edits past 'ready_for_payment'/'review_required'
- // (see booking_details_setup.sql), so disabling the form here is purely
- // a UX courtesy that matches what the server would do anyway.
- function applyStatusUI(status, pendingConfirmation, {fromReturn=false}={}) {
-  const locked = status === 'payment_authorized' || status === 'posted_to_central_dispatch';
-  setDetailsDisabled(locked);
-  if (locked) {
-   // When returning from Stripe with ?payment=success, checkPaymentReturn()
-   // below owns the authorization message — avoid showing a redundant one
-   // here while that poll is in progress.
-   if (!fromReturn) banner('Your booking is confirmed and your payment is authorized, not charged. Please contact our team for any changes.', true);
-   hidePayStep();
-  } else if (status === 'review_required') {
-   banner('Our team is reviewing the changes to your booking details before you can proceed.');
-   hidePayStep();
-  } else if (status === 'ready_for_payment' && !pendingConfirmation) {
-   banner('Your booking details are on file. Click "Proceed to secure payment authorization" below to continue.', true);
-   showPayStep();
-  } else {
-   banner('Your booking details have been saved.', true);
-   hidePayStep();
-  }
- }
- function fillDetailsForm(d, opts) {
-  $('pickupAddress').value=d.pickup_address||'';$('pickupUnit').value=d.pickup_unit||'';$('pickupCity').value=d.pickup_city||'';$('pickupState').value=d.pickup_state||'';$('pickupZip').value=d.pickup_zip||'';
-  $('pickupContactName').value=d.pickup_contact_name||'';$('pickupContactPhone').value=d.pickup_contact_phone||'';
-  $('deliveryAddress').value=d.delivery_address||'';$('deliveryUnit').value=d.delivery_unit||'';$('deliveryCity').value=d.delivery_city||'';$('deliveryState').value=d.delivery_state||'';$('deliveryZip').value=d.delivery_zip||'';
-  $('deliveryContactName').value=d.delivery_contact_name||'';$('deliveryContactPhone').value=d.delivery_contact_phone||'';
-  $('vehicleAvailableDate').value=d.vehicle_available_date||'';$('specialInstructions').value=d.special_instructions||'';
+ function fillDetailsForm(d) {
+  const set = (id, v) => { $(id).value = v || ''; };
+  set('pickupAddress',d.pickup_address);set('pickupUnit',d.pickup_unit);set('pickupCity',d.pickup_city);set('pickupState',d.pickup_state);set('pickupZip',d.pickup_zip);
+  set('pickupContactName',d.pickup_contact_name);set('pickupContactPhone',d.pickup_contact_phone);
+  set('deliveryAddress',d.delivery_address);set('deliveryUnit',d.delivery_unit);set('deliveryCity',d.delivery_city);set('deliveryState',d.delivery_state);set('deliveryZip',d.delivery_zip);
+  set('deliveryContactName',d.delivery_contact_name);set('deliveryContactPhone',d.delivery_contact_phone);
+  set('vehicleAvailableDate',d.vehicle_available_date);set('specialInstructions',d.special_instructions);
   $('termsAccepted').checked = true;
-  applyStatusUI(d.status, d.pending_customer_confirmation, opts);
+  // Contacts: the customer's own contact comes back masked, as a flag (never the full name and phone).
+  setContactMode('pickup', d.pickup_contact_self && contactOnFile ? 'self' : 'other');
+  const samePerson = d.pickup_contact_self ? d.delivery_contact_self : (!d.delivery_contact_self && d.delivery_contact_name && d.delivery_contact_name === d.pickup_contact_name && d.delivery_contact_phone === d.pickup_contact_phone);
+  setContactMode('delivery', samePerson ? 'same' : d.delivery_contact_self && contactOnFile ? 'self' : 'other');
+  saved = { status: d.status, pending: !!d.pending_customer_confirmation };
+  dirty = false;
  }
  function prefillFromQuote(data) {
   // Best-effort convenience only — a simple split of the combined
@@ -331,54 +514,51 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
   if (dc && !$('deliveryCity').value) $('deliveryCity').value = dc;
   if (ds && !$('deliveryState').value) $('deliveryState').value = ds;
  }
+ const LOCKED = s => s === 'payment_authorized' || s === 'posted_to_central_dispatch';
+ // Where a status on file leaves the customer on the review step.
+ function applySavedStatus() {
+  if (!saved) return;
+  if (saved.status === 'review_required') banner('Our team is reviewing the changes to your booking details before you can proceed.');
+  else if (saved.status === 'ready_for_payment' && !saved.pending) banner('');
+  else banner('Your booking details have been saved.', true);
+ }
 
- // Runs right after a successful token lookup, before the customer clicks
- // anything. Resumes a returning or interrupted customer straight into
- // whichever step they left off at, instead of making them start over (or,
- // worse, re-click "Confirm selection" into a dead end):
- //  - a booking_details row exists -> jump straight to that step (its
- //    status drives the banner/lock/pay-button state via applyStatusUI).
- //  - no booking_details row, but booking_selections already has THIS
- //    package confirmed (e.g. confirmed on a prior visit before this form
- //    existed, or an earlier attempt that didn't reach the details step) ->
- //    the package step is done; reveal the form to pick up from there.
- //  - neither exists yet -> leave "Confirm selection" as the first step.
+ // Runs right after a successful token lookup. Resumes a returning or
+ // interrupted customer at the step they left off at:
+ //  - booking details on file -> the review step (or the confirmation once authorized).
+ //  - package confirmed, no details yet -> the pickup step.
+ //  - neither -> the review-your-selection step.
  async function syncDetailsState() {
   if (!activeToken) return;
   try {
-   const r = await fetch('/book/api/booking-details-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:activeToken})});
+   const r = await post('/book/api/booking-details-by-token',{token:activeToken});
    const data = await r.json();
    if (!r.ok) return;
    if (data.details) {
-    $('confirm').textContent=`${title} package selected`;$('confirm').disabled=true;
-    // Resume paths (page load, not a click) never auto-scroll — the
-    // customer should land at the top of the page (summary + pricing)
-    // and choose to scroll down themselves. Only an active confirm click
-    // triggers the scroll (see the 'confirm' click handler below).
-    revealDetailsStep(false);
-    fillDetailsForm(data.details, { fromReturn: returningFromSuccess });
+    selectionConfirmed = true; maxStep = 4;
+    fillDetailsForm(data.details);
+    if (LOCKED(data.details.status)) {
+     if (!returningFromSuccess) await showAuthorizedBooking();
+     else { goTo(4, { replace: true, focus: false }); setDetailsDisabled(true); }
+     return;
+    }
+    goTo(4, { replace: true, focus: false });
+    applySavedStatus();
    } else if (data.confirmedPackage === pkg) {
-    $('confirm').textContent=`${title} package selected`;$('confirm').disabled=true;
-    msg(`${title} package selected! You're almost done. Please complete the pickup and delivery details form below to continue to secure payment authorization.`,true);
-    revealDetailsStep(false);
+    selectionConfirmed = true; maxStep = 2;
+    goTo(2, { replace: true, focus: false });
    }
-  } catch (err) { /* best-effort resume; a fresh "Confirm selection" is still available */ }
+  } catch (err) { /* best-effort resume; the review step is still available */ }
  }
 
- // Field-level validation UX: on submit, every invalid field gets a red
- // border and its own message (not just the first one found), the customer
- // is scrolled and focused to the FIRST invalid field, and each error
- // clears itself the moment that one field becomes valid. This mirrors
- // validateBookingDetails() on the server (server/utils/bookingDetails.js)
- // closely enough to catch most problems before a round trip, but the
- // server remains the authority — mapServerErrorToField() below applies
- // this same treatment to whatever the server itself rejects (e.g. the
- // ZIP-vs-state plausibility check, which isn't duplicated client-side).
- const DETAILS_FIELD_IDS = [
-  'pickupAddress','pickupUnit','pickupCity','pickupState','pickupZip','pickupContactName','pickupContactPhone',
-  'deliveryAddress','deliveryUnit','deliveryCity','deliveryState','deliveryZip','deliveryContactName','deliveryContactPhone',
-  'vehicleAvailableDate','specialInstructions','termsAccepted',
- ];
+ // Field-level validation: every invalid field on the step gets a red border and
+ // its own message, the first one is focused, and each clears as soon as it is
+ // valid. Mirrors validateBookingDetails() on the server closely enough to catch
+ // most problems before a round trip; the server remains the authority.
+ const PICKUP_IDS = ['pickupContactName','pickupContactPhone','pickupAddress','pickupUnit','pickupCity','pickupState','pickupZip','vehicleAvailableDate','specialInstructions'];
+ const DELIVERY_IDS = ['deliveryContactName','deliveryContactPhone','deliveryAddress','deliveryUnit','deliveryCity','deliveryState','deliveryZip'];
+ const DETAILS_FIELD_IDS = [...PICKUP_IDS, ...DELIVERY_IDS, 'termsAccepted'];
+ const stepOfField = id => PICKUP_IDS.includes(id) ? 2 : DELIVERY_IDS.includes(id) ? 3 : 4;
  function isValidUSPhoneClient(value) {
   let digits = String(value || '').replace(/\D/g, '');
   if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
@@ -401,9 +581,11 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
     if (!v) return 'This field is required.';
     return /^\d{5}(-\d{4})?$/.test(v) ? null : 'Enter a 5-digit ZIP code.';
    case 'pickupContactName': case 'deliveryContactName':
+    if (contactMode(id.startsWith('pickup') ? 'pickup' : 'delivery') !== 'other') return null;
     if (!v) return 'This field is required.';
     return looksLikePlaceholder(v) ? 'Please enter the actual contact name.' : null;
    case 'pickupContactPhone': case 'deliveryContactPhone':
+    if (contactMode(id.startsWith('pickup') ? 'pickup' : 'delivery') !== 'other') return null;
     if (!v) return 'This field is required.';
     if (looksLikePlaceholder(v)) return 'Please enter the actual phone number.';
     return isValidUSPhoneClient(v) ? null : 'Enter a valid U.S. phone number.';
@@ -420,34 +602,41 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
  }
  function setFieldError(id, message) {
   const el = $(id);
-  el.classList.add('field-error');
+  el.classList.add('field-error'); el.setAttribute('aria-invalid', 'true');
   let msgEl = document.getElementById(id + '-error');
   if (!msgEl) {
    msgEl = document.createElement('div');
    msgEl.id = id + '-error';
    msgEl.className = 'field-error-msg';
-   el.insertAdjacentElement('afterend', msgEl);
+   (el.type === 'checkbox' ? el.closest('label') : el).insertAdjacentElement('afterend', msgEl);
   }
+  el.setAttribute('aria-describedby', msgEl.id);
   msgEl.textContent = message;
  }
  function clearFieldError(id) {
-  $(id).classList.remove('field-error');
+  const el = $(id);
+  el.classList.remove('field-error'); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
   const msgEl = document.getElementById(id + '-error');
   if (msgEl) msgEl.remove();
  }
  function scrollToAndFocusField(id) {
   const el = $(id);
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   requestAnimationFrame(() => el.focus({ preventScroll: true }));
  }
- // Each field clears its own error the moment it becomes valid again —
- // does not wait for the next full-form submit attempt.
+ function validateIds(ids) {
+  const invalid = ids.filter(id => { const m = validateSingleField(id); if (m) { setFieldError(id, m); return true; } clearFieldError(id); return false; });
+  if (invalid.length) scrollToAndFocusField(invalid[0]);
+  return invalid.length === 0;
+ }
+ // Each field clears its own error the moment it becomes valid again, and any edit marks the form as changed.
  for (const id of DETAILS_FIELD_IDS) {
   const el = $(id);
   el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+   if (id !== 'termsAccepted') dirty = true;
    if (el.classList.contains('field-error')) {
-    const msg = validateSingleField(id);
-    if (msg) setFieldError(id, msg); else clearFieldError(id);
+    const m = validateSingleField(id);
+    if (m) setFieldError(id, m); else clearFieldError(id);
    }
   });
  }
@@ -455,86 +644,165 @@ input:disabled,textarea:disabled{background:#f1f4f8;color:#6b7280}
   if (!message) return null;
   return DETAILS_FIELD_IDS.find(id => message.startsWith(id)) || null;
  }
-
  $('detailsStep').addEventListener('submit', e => e.preventDefault());
- $('detailsSubmit').addEventListener('click', async () => {
-  const invalidIds = DETAILS_FIELD_IDS.filter(id => {
-   const msg = validateSingleField(id);
-   if (msg) { setFieldError(id, msg); return true; }
-   clearFieldError(id);
-   return false;
-  });
-  if (invalidIds.length) { scrollToAndFocusField(invalidIds[0]); return; }
+ $('pickupNext').addEventListener('click', () => { if (validateIds(PICKUP_IDS)) { maxStep = Math.max(maxStep, 3); goTo(3); } });
+ $('deliveryNext').addEventListener('click', () => { if (validateIds(DELIVERY_IDS)) { maxStep = 4; goTo(4); } });
 
-  $('detailsSubmit').disabled = true;
-  banner('Saving your booking details…');
+ function detailsBody() {
+  const pickupSelf = contactMode('pickup') === 'self';
+  const deliverySelf = deliveryIsSelf();
+  const sameTyped = contactMode('delivery') === 'same' && !pickupSelf;
+  const name = side => $(side + 'ContactName').value.trim(), phone = side => $(side + 'ContactPhone').value.trim();
+  return {
+   token: activeToken,
+   pickupAddress: $('pickupAddress').value.trim(), pickupUnit: $('pickupUnit').value.trim() || null,
+   pickupCity: $('pickupCity').value.trim(), pickupState: $('pickupState').value.trim(), pickupZip: $('pickupZip').value.trim(),
+   pickupContactSelf: pickupSelf,
+   pickupContactName: pickupSelf ? '' : name('pickup'), pickupContactPhone: pickupSelf ? '' : phone('pickup'),
+   deliveryAddress: $('deliveryAddress').value.trim(), deliveryUnit: $('deliveryUnit').value.trim() || null,
+   deliveryCity: $('deliveryCity').value.trim(), deliveryState: $('deliveryState').value.trim(), deliveryZip: $('deliveryZip').value.trim(),
+   deliveryContactSelf: deliverySelf,
+   // "Same contact as pickup" copies the pickup contact only, never the pickup address.
+   deliveryContactName: deliverySelf ? '' : sameTyped ? name('pickup') : name('delivery'),
+   deliveryContactPhone: deliverySelf ? '' : sameTyped ? phone('pickup') : phone('delivery'),
+   vehicleAvailableDate: $('vehicleAvailableDate').value, specialInstructions: $('specialInstructions').value.trim() || null,
+   termsVersion: '2.0', termsAccepted: $('termsAccepted').checked,
+  };
+ }
+ const PAY_LABEL = 'Continue to secure authorization';
+ function setPayLabel(text) { $('payBtn').replaceChildren(document.createTextNode(text + ' '), Object.assign(document.createElement('span'), { ariaHidden: 'true', textContent: '→' })); $('payBtn').querySelector('span').setAttribute('aria-hidden', 'true'); }
+
+ // Step 4: one action saves the details (when they changed) and opens Stripe's secure page.
+ // If the details are saved but Stripe can't be opened, the details stay saved and a retry
+ // only restarts the authorization. The server also refuses a second authorization.
+ $('payBtn').addEventListener('click', async () => {
+  if (busy) return;
+  const allValid = [2, 3].every(s => {
+   const ids = s === 2 ? PICKUP_IDS : DELIVERY_IDS;
+   const bad = ids.find(id => validateSingleField(id));
+   if (bad) { goTo(s); validateIds(ids); return false; }
+   return true;
+  });
+  if (!allValid || !validateIds(['termsAccepted'])) return;
+  busy = true; $('payBtn').disabled = true; clearMsg();
+  let navigating = false;
   try {
-   const body = {
-    token: activeToken,
-    pickupAddress: $('pickupAddress').value.trim(), pickupUnit: $('pickupUnit').value.trim() || null,
-    pickupCity: $('pickupCity').value.trim(), pickupState: $('pickupState').value.trim(), pickupZip: $('pickupZip').value.trim(),
-    pickupContactName: $('pickupContactName').value.trim(), pickupContactPhone: $('pickupContactPhone').value.trim(),
-    deliveryAddress: $('deliveryAddress').value.trim(), deliveryUnit: $('deliveryUnit').value.trim() || null,
-    deliveryCity: $('deliveryCity').value.trim(), deliveryState: $('deliveryState').value.trim(), deliveryZip: $('deliveryZip').value.trim(),
-    deliveryContactName: $('deliveryContactName').value.trim(), deliveryContactPhone: $('deliveryContactPhone').value.trim(),
-    vehicleAvailableDate: $('vehicleAvailableDate').value, specialInstructions: $('specialInstructions').value.trim() || null,
-    termsVersion: '2.0', termsAccepted: $('termsAccepted').checked,
-   };
-   const r = await fetch('/book/api/submit-details-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-   const d = await r.json();
-   if (!r.ok) {
-    if (d.locked) setDetailsDisabled(true);
-    const fieldId = mapServerErrorToField(d.error);
-    if (fieldId) {
-     setFieldError(fieldId, d.error);
-     scrollToAndFocusField(fieldId);
-     banner('Please correct the highlighted field below.');
-    } else {
-     banner(d.error || 'Unable to save your booking details.');
+   if (dirty || !saved) {
+    setPayLabel('Saving your details…'); banner('');
+    const r = await post('/book/api/submit-details-by-token', detailsBody());
+    const d = await r.json();
+    if (!r.ok) {
+     if (d.locked) { setDetailsDisabled(true); banner(d.error); return; }
+     const fieldId = d.field || mapServerErrorToField(d.error);
+     if (fieldId) {
+      if (d.field && /ContactName$/.test(d.field)) setContactMode(fieldId.startsWith('pickup') ? 'pickup' : 'delivery', 'other');
+      goTo(stepOfField(fieldId));
+      setFieldError(fieldId, d.error);
+      scrollToAndFocusField(fieldId);
+     } else {
+      banner(d.error || 'Unable to save your booking details.');
+     }
+     return;
     }
+    saved = { status: d.status, pending: !!d.pendingCustomerConfirmation };
+    dirty = false;
+    if (!d.readyForPayment) { applySavedStatus(); return; }
+   } else if (!(saved.status === 'ready_for_payment' && !saved.pending)) {
+    applySavedStatus(); return;
+   }
+   setPayLabel('Opening secure authorization…');
+   let cr, cd;
+   try {
+    cr = await post('/book/api/create-checkout-session-by-token', { token: activeToken, acceptedAmountCents: displayedAmountCents, src });
+    cd = await cr.json();
+   } catch (err) { cr = null; cd = {}; }
+   if (!cr || !cr.ok || !cd.url) {
+    // Partial failure: the details are on file; only the authorization needs retrying.
+    banner(`Your booking details are saved. ${(cd && cd.error) || 'We couldn’t open the secure authorization page.'} Please try again.`);
+    setPayLabel('Try secure authorization again');
     return;
    }
-   applyStatusUI(d.status, d.pendingCustomerConfirmation);
-   $('detailsSubmit').textContent = 'Update booking details';
+   navigating = true;
+   window.location.href = cd.url;
   } catch (err) {
-   banner(err.message);
+   banner(err.message || 'Something went wrong. Please try again.');
   } finally {
-   if (!$('detailsStep').querySelector('input:disabled')) $('detailsSubmit').disabled = false;
+   if (!navigating) {
+    busy = false; $('payBtn').disabled = false;
+    if ($('payBtn').textContent.startsWith('Saving') || $('payBtn').textContent.startsWith('Opening')) setPayLabel(PAY_LABEL);
+   }
   }
  });
 
- $('payBtn').addEventListener('click', async () => {
-  $('payBtn').disabled = true; $('message').style.display='none';
-  try {
-   const r = await fetch('/book/api/create-checkout-session-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:activeToken,acceptedAmountCents:displayedAmountCents,src})});
-   const d = await r.json();
-   if (!r.ok) throw Error(d.error || 'Unable to start payment authorization.');
-   window.location.href = d.url;
-  } catch (err) {
-   msg(err.message); $('payBtn').disabled = false;
+ // ---------------- Confirmation ----------------
+ const AUTHORIZED = ['authorized', 'capturing', 'captured', 'capture_uncertain'];
+ function showConfirmation(status) {
+  const auth = status.authorization || {};
+  const milestone = status.milestone || null;
+  const charged = auth.status === 'captured';
+  const assigned = charged || ['carrier_assigned', 'in_transit', 'delivered'].includes(milestone);
+  const moving = ['in_transit', 'delivered'].includes(milestone);
+  const delivered = milestone === 'delivered';
+  const amount = Number.isFinite(Number(auth.amount_cents)) && auth.amount_cents ? money(auth.amount_cents / 100) : money(quote && quote.fee);
+  let head, lead, text;
+  if (delivered) { head = 'Your vehicle has been delivered.'; lead = charged ? `Your card was charged ${amount}.` : ''; text = 'Thank you for shipping with Road America.'; }
+  else if (moving) { head = 'Your vehicle is on its way.'; lead = charged ? `Your card was charged ${amount} when your carrier assignment was confirmed.` : ''; text = 'We\'ll keep you updated by email until delivery.'; }
+  else if (assigned) { head = 'Your carrier assignment is confirmed.'; lead = charged ? `Your card has been charged ${amount}.` : 'Your card has been authorized.'; text = 'We\'ll keep you updated by email as your shipment progresses.'; }
+  else { head = 'Your booking has been received!'; lead = 'Your card has been authorized. You have not been charged.'; text = 'We\'re now working to match your vehicle with a carrier. We\'ll notify you as soon as your carrier assignment is confirmed.'; }
+  $('headline').textContent = head; $('subline').textContent = ''; $('subline').hidden = true;
+  $('confLead').textContent = lead; $('confLead').hidden = !lead; $('confText').textContent = text;
+  const items = [
+   ['Booking received', 'Your pickup and delivery details are on file.', true],
+   ['Card authorized', charged ? `${amount} authorized at booking.` : `${amount} reserved on your card. Not charged.`, true],
+   ['Matching your vehicle with a carrier', assigned ? 'Carrier found.' : 'In progress now.', assigned],
+   ['Carrier assignment confirmed', charged ? 'Your card was charged at this point.' : assigned ? 'Confirmed.' : 'We\'ll notify you. Your card is charged at this point.', assigned],
+   ['Picked up and in transit', 'Your carrier contacts the pickup contact to schedule pickup.', moving],
+   ['Delivered', 'Your carrier contacts the delivery contact before arrival.', delivered],
+  ];
+  const ol = $('timeline'); ol.replaceChildren();
+  let nowSet = false;
+  for (const [b, t, done] of items) {
+   const li = document.createElement('li');
+   if (done) li.className = 'done'; else if (!nowSet) { li.className = 'now'; li.setAttribute('aria-current', 'step'); nowSet = true; }
+   const bold = document.createElement('b'); bold.textContent = b; li.append(bold, document.createTextNode(t)); ol.append(li);
   }
- });
+  $('confPackage').textContent = packageName;
+  $('confAmountLabel').textContent = charged ? 'Charged' : 'Authorized';
+  $('confAmount').textContent = charged ? amount : `${amount} (not charged)`;
+  if (pkg === 'silver' && quote && !quote.goldOnly) $('confCarrier').textContent = `${money(quote.carrier)} to the carrier`; else $('confCarrierRow').style.display = 'none';
+  if (quote && quote.maskedEmail) $('confNotify').textContent = `We'll email ${quote.maskedEmail} as soon as your carrier assignment is confirmed.`;
+  if (assigned) $('confNotify').textContent = quote && quote.maskedEmail ? `We'll email shipment updates to ${quote.maskedEmail}.` : 'We\'ll email you shipment updates.';
+  if (quote && quote.reference) $('trackLink').href = `https://roadamericatransport.com/track?referenceId=${encodeURIComponent(quote.reference)}`;
+  clearMsg(); $('verify').style.display = 'none'; $('booking').style.display = 'none'; $('confirmView').style.display = 'block'; document.querySelector('main').classList.add('is-confirmed');
+  window.scrollTo(0, 0); $('headline').focus({ preventScroll: true });
+ }
+ // A booking whose details are finalized: the confirmation, only once the server confirms the card hold.
+ async function showAuthorizedBooking() {
+  try {
+   const r = await post('/book/api/payment-status-by-token', { token: activeToken });
+   const d = await r.json();
+   if (r.ok && AUTHORIZED.includes(d.authorization?.status)) { showConfirmation(d); return; }
+  } catch (err) { /* fall through */ }
+  goTo(4, { replace: true, focus: false }); setDetailsDisabled(true);
+  banner('Your booking details are finalized. Please contact our team for any changes.', true);
+ }
 
  // Returning from Stripe Checkout. The URL's own payment=success param is
  // NOT trusted as proof — a customer could land here without having paid.
  // Poll the server for what Stripe actually confirmed via webhook instead.
  async function checkPaymentReturn() {
   const outcome = params.get('payment');
-  if (!outcome || !token) return;
-  if (outcome === 'canceled') { msg('Payment authorization was canceled. You can try again below.'); return; }
+  if (!outcome || !token || !activeToken) return;
+  if (outcome === 'canceled') { if (step === 4) banner('Payment authorization was canceled. You can try again below.'); else msg('Payment authorization was canceled. You can try again below.'); return; }
 
   msg('Confirming your payment authorization…');
   for (let attempt = 0; attempt < 6; attempt++) {
    await new Promise(r => setTimeout(r, 1500));
    try {
-    const r = await fetch('/book/api/payment-status-by-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+    const r = await post('/book/api/payment-status-by-token',{token});
     const d = await r.json();
     const auth = d.authorization;
-    if (auth?.status === 'authorized') {
-     msg('Your booking is confirmed. Your payment is authorized, not charged: we charge it only after a carrier accepts your shipment and we confirm the carrier assignment. Our team will follow up with next steps.', true);
-     setDetailsDisabled(true); hidePayStep();
-     return;
-    }
+    if (AUTHORIZED.includes(auth?.status)) { showConfirmation(d); return; }
     if (auth?.status === 'canceled' || auth?.status === 'expired') { msg('That payment authorization did not complete. Please try again below.'); return; }
    } catch (err) { /* keep polling */ }
   }

@@ -22,7 +22,7 @@ const US_PHONE_RE = /^[2-9]\d{2}[2-9]\d{6}$/;
 
 const safe = s => String(s ?? '').trim();
 
-function isValidPhone(value) {
+export function isValidPhone(value) {
   let digits = safe(value).replace(/\D/g, '');
   if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
   return US_PHONE_RE.test(digits);

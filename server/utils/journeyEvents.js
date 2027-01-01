@@ -45,6 +45,9 @@ export const EVENTS = Object.freeze({
   pricing_review: { source: 'server', once: true, details: { kind: oneOf('review', 'incomplete', 'usvi_hold', 'puerto_rico_hold', 'hawaii_hold', 'location_hold') } },
   booking_opened: { source: 'server', once: false, details: { via: oneOf('link', 'reference_lookup') } },
   package_selected: { source: 'server', once: true, details: {} },
+  // Booking page steps reached (recorded by the server for a valid booking link).
+  booking_pickup_started: { source: 'server', once: true, details: {} },
+  booking_delivery_started: { source: 'server', once: true, details: {} },
   booking_details_submitted: { source: 'server', once: true, details: { review_required: bool } },
   checkout_started: { source: 'server', once: false, details: { amount_cents: int(1, 10_000_000) } },
   payment_authorized: { source: 'server', once: true, details: { amount_cents: int(1, 10_000_000) } },

@@ -83,6 +83,8 @@ const FUNNEL = [
   ['pricing_approved', 'Pricing approved'],
   ['booking_opened', 'Booking page opened (website or email)'],
   ['package_selected', 'Package selected'],
+  ['booking_pickup_started', 'Pickup details step reached'],
+  ['booking_delivery_started', 'Delivery details step reached'],
   ['booking_details_submitted', 'Booking details submitted'],
   ['checkout_started', 'Payment authorization started'],
   ['payment_authorized', 'Booking confirmed (payment authorized)'],
