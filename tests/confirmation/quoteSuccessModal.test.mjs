@@ -109,6 +109,11 @@ test('in progress: approved wording, reference and a live region; no prices', as
   assert.match(text(), /Your prices will appear here automatically\. No need to refresh\./);
   assert.match(text(), /We’ll email your quote even if you close this window\./);
   assert.match(text(), /RA-300001/);
+  // The reference sits directly under the vehicle/transport line, above the timer (visible without scrolling on phones).
+  const order = [...view.el.querySelector('.rqx-main').children].map((e) => e.className.split(' ')[0]);
+  assert.equal(order.indexOf('rqx-ref'), order.indexOf('rqx-meta') + 1);
+  assert.ok(order.indexOf('rqx-ref') < order.indexOf('rqx-status'));
+  assert.equal(view.el.querySelector('.rqx-ref').textContent, 'Reference RA-300001');
   assert.doesNotMatch(text(), /\$/);
   assert.deepEqual(server.calls[0], { statusToken: 'qs1.token.sig' });
   const dialog = view.el.querySelector('[role="dialog"]');

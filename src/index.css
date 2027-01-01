@@ -37,3 +37,16 @@
     @apply font-sans;
   }
 }
+
+/* iPhone and iPad browsers zoom the page in when a form field smaller than
+   16px is tapped, and the zoom stays after the form is submitted (the quote
+   experience then opens wider than the screen). On touch screens and small
+   windows, text fields are 16px so that zoom never starts; fields styled
+   larger (.text-lg and up) keep their size. Browser zoom itself is untouched.
+   !important: page-level field styles (for example the homepage quote card)
+   set smaller sizes with higher specificity. */
+@media (pointer: coarse), (max-width: 760px) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):not(.text-lg, .text-xl, .text-2xl, .text-3xl) {
+    font-size: 16px !important;
+  }
+}
