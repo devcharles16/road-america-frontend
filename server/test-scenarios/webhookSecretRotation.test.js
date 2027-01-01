@@ -39,6 +39,7 @@ const RETIRING = {
 
 function clearRotationEnv() {
   for (const name of Object.values(NAMES)) {
+    delete process.env[`${name}_PREVIOUS_STARTED_AT`];
     delete process.env[`${name}_PREVIOUS`];
     delete process.env[`${name}_PREVIOUS_EXPIRES_AT`];
   }
@@ -122,6 +123,7 @@ describe('independent rotation of one webhook', () => {
   test('capture: old and new secrets both pass during overlap; other webhooks unaffected', async () => {
     process.env[NAMES.capture] = 'placeholder-route-capture-new';
     process.env[`${NAMES.capture}_PREVIOUS`] = CURRENT.capture;
+    process.env[`${NAMES.capture}_PREVIOUS_STARTED_AT`] = new Date(Date.now() - 60000).toISOString();
     process.env[`${NAMES.capture}_PREVIOUS_EXPIRES_AT`] = soon();
 
     const rs = [await post('capture', 'placeholder-route-capture-new'), await post('capture', CURRENT.capture)];
@@ -137,6 +139,7 @@ describe('independent rotation of one webhook', () => {
   test('the retiring secret is rejected once the overlap has expired', async () => {
     process.env[NAMES.sync] = 'placeholder-route-sync-new';
     process.env[`${NAMES.sync}_PREVIOUS`] = CURRENT.sync;
+    process.env[`${NAMES.sync}_PREVIOUS_STARTED_AT`] = new Date(Date.now() - 60000).toISOString();
     process.env[`${NAMES.sync}_PREVIOUS_EXPIRES_AT`] = new Date(Date.now() - 1000).toISOString();
     assert.equal((await post('sync', CURRENT.sync)).status, 401);
     assert.equal((await post('sync', 'placeholder-route-sync-new')).status, 400);
@@ -145,6 +148,7 @@ describe('independent rotation of one webhook', () => {
   test('revocation: removing the previous variable takes effect on the next request', async () => {
     process.env[NAMES.tracking] = 'placeholder-route-tracking-new';
     process.env[`${NAMES.tracking}_PREVIOUS`] = CURRENT.tracking;
+    process.env[`${NAMES.tracking}_PREVIOUS_STARTED_AT`] = new Date(Date.now() - 60000).toISOString();
     process.env[`${NAMES.tracking}_PREVIOUS_EXPIRES_AT`] = soon();
     assert.equal((await post('tracking', CURRENT.tracking)).status, 400);
     delete process.env[`${NAMES.tracking}_PREVIOUS`];
@@ -160,6 +164,7 @@ describe('independent rotation of one webhook', () => {
 
   test('a previous value copied from another webhook is refused', async () => {
     process.env[`${NAMES.sync}_PREVIOUS`] = CURRENT.capture;
+    process.env[`${NAMES.sync}_PREVIOUS_STARTED_AT`] = new Date(Date.now() - 60000).toISOString();
     process.env[`${NAMES.sync}_PREVIOUS_EXPIRES_AT`] = soon();
     assert.equal((await post('sync', CURRENT.capture)).status, 401);
     assert.equal((await post('capture', CURRENT.capture)).status, 400);

@@ -5,12 +5,11 @@
 //
 //   <NAME>                          the current secret (required, unchanged behaviour)
 //   <NAME>_PREVIOUS                 optional: the credential being retired
-//   <NAME>_PREVIOUS_EXPIRES_AT      required with _PREVIOUS: ISO 8601 time with a
-//                                   timezone (e.g. 2027-01-05T18:00:00Z), at most
-//                                   MAX_OVERLAP_MS in the future
+//   <NAME>_PREVIOUS_STARTED_AT      fixed rotation start, ISO 8601 with timezone
+//   <NAME>_PREVIOUS_EXPIRES_AT      fixed end, at most 7 days after start
 //
 // With only <NAME> set, behaviour is exactly the same as before: one value,
-// exact match. The previous credential is accepted only while both _PREVIOUS
+// exact match. The previous credential is accepted only while all three _PREVIOUS
 // variables are set, the expiry is valid and in the future, and the value is
 // not used by any other webhook. Anything else fails closed: it is never
 // accepted. Deleting <NAME>_PREVIOUS (or setting the expiry to a past time)
@@ -84,7 +83,7 @@ function peerValues(envVarName, env, peers) {
  * The state of a webhook's previous (retiring) credential.
  * Returns { state, value?, expiresAt? }. Only state 'active' is ever accepted.
  * States: off, active, missing_expiry, missing_value, invalid_expiry,
- *         expired, expiry_too_far, same_as_current, shared_with_other_webhook.
+ *         invalid_start, not_started, invalid_window, expired, expiry_too_far, same_as_current, shared_with_other_webhook.
  */
 export function resolvePrevious(envVarName, { env = process.env, now = Date.now(), peers = WEBHOOK_SECRET_NAMES } = {}) {
   const rawValue = env[envVarName + PREVIOUS_SUFFIX];
@@ -100,7 +99,13 @@ export function resolvePrevious(envVarName, { env = process.env, now = Date.now(
   const expiresAt = ISO_WITH_ZONE.test(expiryText) ? Date.parse(expiryText) : NaN;
   if (!Number.isFinite(expiresAt)) return { state: 'invalid_expiry' };
   if (expiresAt <= now) return { state: 'expired', value: rawValue, expiresAt };
-  if (expiresAt - now > MAX_OVERLAP_MS) return { state: 'expiry_too_far', value: rawValue, expiresAt };
+  // Validate the configured duration independently of request time and restarts.
+  const startText = env[envVarName + '_PREVIOUS_STARTED_AT']?.trim();
+  const startedAt = startText && ISO_WITH_ZONE.test(startText) ? Date.parse(startText) : NaN;
+  if (!Number.isFinite(startedAt)) return { state: 'invalid_start' };
+  if (expiresAt <= startedAt) return { state: 'invalid_window' };
+  if (expiresAt - startedAt > MAX_OVERLAP_MS) return { state: 'expiry_too_far' };
+  if (now < startedAt) return { state: 'not_started' };
 
   const current = env[envVarName];
   if (typeof current === 'string' && rawValue === current) return { state: 'same_as_current' };

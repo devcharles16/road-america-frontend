@@ -200,7 +200,7 @@ describe('credential overlap', () => {
   const overlapEnv = (expiresAt = iso(NOW + 24 * HOUR)) => baseEnv({
     [SYNC]: V.syncCurrent,
     [`${SYNC}_PREVIOUS`]: V.syncOld,
-    [`${SYNC}_PREVIOUS_EXPIRES_AT`]: expiresAt,
+    [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: expiresAt,
   });
 
   test('both the current and the previous credential are accepted before expiry', () => {
@@ -239,7 +239,7 @@ describe('credential overlap', () => {
   });
 
   test('an expiry without a previous value changes nothing', () => {
-    const env = baseEnv({ [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
+    const env = baseEnv({ [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
     const { mw } = setup(SYNC, env);
     assert.equal(call(mw, V.syncCurrent).nextCalled, true);
     assert.equal(resolvePrevious(SYNC, { env, now: NOW }).state, 'missing_value');
@@ -253,6 +253,27 @@ describe('credential overlap', () => {
     });
   }
 
+  test('an oversized window stays invalid even after time advances and middleware restarts', () => {
+    const env = overlapEnv(iso(NOW + MAX_OVERLAP_MS + HOUR));
+    let now = NOW;
+    const mw = requireSharedSecret(SYNC, { env, now: () => now, logger: makeLogger().logger });
+    for (now of [NOW, NOW + HOUR, NOW + MAX_OVERLAP_MS]) {
+      assert.equal(call(mw, V.syncOld).status, 401);
+      assert.equal(call(setup(SYNC, env, now).mw, V.syncOld).status, 401);
+      assert.equal(call(mw, V.syncCurrent).nextCalled, true);
+    }
+  });
+
+  test('a valid start is required and the previous secret cannot be used early', () => {
+    for (const start of [undefined, '', 'invalid', '2027-01-02T12:00:00', iso(NOW + 1), iso(NOW + 24 * HOUR)]) {
+      const env = overlapEnv();
+      env[`${SYNC}_PREVIOUS_STARTED_AT`] = start;
+      const { mw } = setup(SYNC, env);
+      assert.equal(call(mw, V.syncOld).status, 401);
+      assert.equal(call(mw, V.syncCurrent).nextCalled, true);
+    }
+  });
+
   test(`the overlap is time-limited: an expiry more than ${MAX_OVERLAP_MS / HOUR} hours ahead is refused`, () => {
     const { mw, log } = setup(SYNC, overlapEnv(iso(NOW + MAX_OVERLAP_MS + 1000)));
     assert.equal(call(mw, V.syncOld).status, 401);
@@ -262,7 +283,7 @@ describe('credential overlap', () => {
   });
 
   test('a previous value equal to the current value is harmless and not reported as a problem', () => {
-    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncCurrent, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
+    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncCurrent, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
     const { mw, log } = setup(SYNC, env);
     assert.equal(call(mw, V.syncCurrent).nextCalled, true);
     assert.equal(log.lines.length, 0);
@@ -276,7 +297,7 @@ describe('credential overlap', () => {
 });
 
 describe('expiration', () => {
-  const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
+  const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
 
   test('accepted one millisecond before expiry, rejected at and after expiry', () => {
     assert.equal(call(setup(SYNC, env, NOW + HOUR - 1).mw, V.syncOld).nextCalled, true);
@@ -303,7 +324,7 @@ describe('expiration', () => {
 
 describe('revocation (immediate invalidation)', () => {
   test('deleting the previous variable stops accepting it on the next request', () => {
-    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + 24 * HOUR) });
+    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + 24 * HOUR) });
     const { mw } = setup(SYNC, env);
     assert.equal(call(mw, V.syncOld).nextCalled, true);
     delete env[`${SYNC}_PREVIOUS`];
@@ -312,7 +333,7 @@ describe('revocation (immediate invalidation)', () => {
   });
 
   test('setting the expiry to a past time stops accepting it on the next request', () => {
-    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + 24 * HOUR) });
+    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.syncOld, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + 24 * HOUR) });
     const { mw } = setup(SYNC, env);
     assert.equal(call(mw, V.syncOld).nextCalled, true);
     env[`${SYNC}_PREVIOUS_EXPIRES_AT`] = iso(NOW - 1000);
@@ -343,7 +364,7 @@ describe('cross-webhook isolation', () => {
   });
 
   test("one webhook's previous credential never authenticates another webhook", () => {
-    const env = baseEnv({ [`${CAPTURE}_PREVIOUS`]: V.captureOld, [`${CAPTURE}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
+    const env = baseEnv({ [`${CAPTURE}_PREVIOUS`]: V.captureOld, [`${CAPTURE}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${CAPTURE}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
     assert.equal(call(setup(CAPTURE, env).mw, V.captureOld).nextCalled, true);
     for (const name of [SYNC, TRACKING, CANCEL]) {
       assert.equal(call(setup(name, env).mw, V.captureOld).status, 401, `${name} must reject the capture previous credential`);
@@ -351,7 +372,7 @@ describe('cross-webhook isolation', () => {
   });
 
   test("a previous credential equal to another webhook's current credential is refused", () => {
-    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.captureCurrent, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
+    const env = baseEnv({ [`${SYNC}_PREVIOUS`]: V.captureCurrent, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR) });
     const { mw, log } = setup(SYNC, env);
     assert.equal(call(mw, V.captureCurrent).status, 401);
     assert.ok(log.lines.some((l) => l.text.includes('shared_with_other_webhook')));
@@ -362,8 +383,8 @@ describe('cross-webhook isolation', () => {
   test("a previous credential equal to another webhook's previous credential is refused on both", () => {
     const shared = 'placeholder-shared-retiring-0009';
     const env = baseEnv({
-      [`${SYNC}_PREVIOUS`]: shared, [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR),
-      [`${CAPTURE}_PREVIOUS`]: shared, [`${CAPTURE}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR),
+      [`${SYNC}_PREVIOUS`]: shared, [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR),
+      [`${CAPTURE}_PREVIOUS`]: shared, [`${CAPTURE}_PREVIOUS_STARTED_AT`]: iso(NOW), [`${CAPTURE}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR),
     });
     assert.equal(call(setup(SYNC, env).mw, shared).status, 401);
     assert.equal(call(setup(CAPTURE, env).mw, shared).status, 401);

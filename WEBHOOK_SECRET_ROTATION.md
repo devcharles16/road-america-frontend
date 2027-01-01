@@ -23,11 +23,13 @@ downtime, the old value can be accepted **temporarily** alongside it:
 | Variable | Meaning |
 |---|---|
 | `<NAME>_PREVIOUS` | The secret being retired |
-| `<NAME>_PREVIOUS_EXPIRES_AT` | **Required** with `_PREVIOUS`. ISO 8601 time **with a timezone**, e.g. `2027-01-06T18:00:00Z`. At most **7 days** ahead. |
+| `<NAME>_PREVIOUS_STARTED_AT` | Required fixed start time with timezone, e.g. `2027-01-05T18:00:00Z`. |
+| `<NAME>_PREVIOUS_EXPIRES_AT` | **Required** with `_PREVIOUS`. ISO 8601 time **with a timezone**, e.g. `2027-01-06T18:00:00Z`. At most **7 days** after the fixed start. |
 
 The previous secret is accepted only when:
-- both variables are set;
-- the expiry is valid, includes a timezone, is in the future and is no more than 7 days ahead;
+- all three rotation variables are set;
+- both timestamps include a timezone and the current time is within the window (start inclusive, expiry exclusive);
+- the configured duration is positive and at most seven days. An oversized window stays invalid across time changes and restarts;
 - the value is not used by any other webhook (current or previous).
 
 If any condition fails, the previous secret is simply not accepted. The current
@@ -48,16 +50,18 @@ Log lines to watch during a rotation:
    manager. Never reuse a value from another webhook or an earlier rotation.
 2. **Backend settings, one save:**
    - `<NAME>_PREVIOUS` = the value currently in `<NAME>` (copy it within the settings screen);
+   - `<NAME>_PREVIOUS_STARTED_AT` = the current UTC timestamp. Keep it fixed throughout the rotation, including redeployments.
    - `<NAME>_PREVIOUS_EXPIRES_AT` = a time a few hours to a few days ahead (UTC);
    - `<NAME>` = the new secret.
 
+   Confirm the settings are live on all instances before changing senders.
    Senders using the old value keep working through the overlap.
 3. **Update every sender** of this webhook to the new secret. Some webhooks have
    more than one sending workflow; update them all.
 4. **Validate** with test records only. Confirm there are no
    `accepted the previous credential` lines for this webhook after the senders
    were updated.
-5. **End the overlap:** delete `<NAME>_PREVIOUS` and
+5. **End the overlap:** delete `<NAME>_PREVIOUS`, `<NAME>_PREVIOUS_STARTED_AT` and
    `<NAME>_PREVIOUS_EXPIRES_AT`. If this step is forgotten, the old value still
    stops working at the expiry time.
 6. **Revoke** the old value wherever else it is stored, and record the rotation
@@ -65,7 +69,7 @@ Log lines to watch during a rotation:
 
 **Rollback** during the overlap: point the senders back to the old value, which
 is still accepted until the expiry. To abandon the rotation, set `<NAME>` back to
-the old value and delete both `_PREVIOUS` variables.
+the old value and delete all three `_PREVIOUS` variables.
 
 ## Emergency: an old or current secret is compromised
 
