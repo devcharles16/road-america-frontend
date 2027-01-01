@@ -1,6 +1,7 @@
 import express from 'express';
 import supabase from '../supabaseClient.js';
 import { generateBookingUrls } from '../utils/bookingLinks.js';
+import { requireSharedSecret } from '../utils/webhookSecrets.js';
 import {
   APPROVED_PRICING_STATUS,
   PRICING_INCOMPLETE_STATUS,
@@ -42,21 +43,10 @@ const APPROVED_VALUE = process.env.HUBSPOT_APPROVED_STATUS_VALUE || 'Approved';
 // Each HubSpot-triggered endpoint gets its own secret, so one can be
 // rotated without affecting the other — the capture endpoint moves real
 // money and deliberately doesn't share a trust boundary with the pricing
-// sync.
-export function requireSharedSecret(envVarName) {
-  return (req, res, next) => {
-    const expected = process.env[envVarName];
-    if (!expected) {
-      console.error(`${envVarName} is not configured on the server.`);
-      return res.status(500).json({ error: 'Sync endpoint is not configured.' });
-    }
-    const provided = req.get('X-Webhook-Secret');
-    if (!provided || provided !== expected) {
-      return res.status(401).json({ error: 'Unauthorized.' });
-    }
-    next();
-  };
-}
+// sync. Comparison is constant-time; optional time-limited overlap for
+// rotation is described in utils/webhookSecrets.js and
+// WEBHOOK_SECRET_ROTATION.md.
+export { requireSharedSecret };
 
 const requireWebhookSecret = requireSharedSecret('HUBSPOT_SYNC_WEBHOOK_SECRET');
 const requireCaptureWebhookSecret = requireSharedSecret('HUBSPOT_CAPTURE_WEBHOOK_SECRET');

@@ -25,7 +25,7 @@ Internal engineering reference. Background: on 2026-12-16 the public Supabase ke
   - return only what the page shows.
 - **Email matching:** never match emails with a raw `ilike`. Escape `%`, `_` and `\` first, using `escapeIlikeWildcards`.
 - **No hand-built filters:** never build PostgREST `.or()` or filter strings from user input.
-- **Webhooks** (HubSpot through Zapier, Stripe) must verify their shared secret or signature.
+- **Webhooks** (HubSpot through Zapier, Stripe) must verify their shared secret or signature. Integration secrets are per webhook, compared in constant time, and rotated with a time-limited overlap (`server/utils/webhookSecrets.js`, procedure in `WEBHOOK_SECRET_ROTATION.md`).
 - **Client identity for rate limits** (`server/utils/clientIp.js`) uses trusted information only:
   - direct API calls: `req.ip`, derived with `TRUST_PROXY_HOPS` (default 1), which must match the real number of proxies in front of the backend. Measure it with the admin-only page `/admin/request-diagnostics` (backend endpoints `/api/admin/request-diagnostics` and `/book/api/admin/request-diagnostics`, administrators only, salted fingerprints only, and switched off unless `REQUEST_DIAGNOSTICS_ENABLED=true`). Turn it off again after measuring;
   - booking requests through Netlify: Netlify's visitor-address header is trusted only with a valid Netlify proxy signature (`X-NF-Sign`, secret `NETLIFY_PROXY_SIGNING_SECRET` on both Netlify and Render; the rule is in `netlify.toml`).
@@ -77,4 +77,4 @@ For new functions, revoke EXECUTE from `PUBLIC`, `anon` and `authenticated` unle
 - **Advisors:** Supabase Security Advisor, run after every schema change and reviewed weekly.
 - **Audit log:** watch the organization audit log for changes to RLS, policies, grants and API keys.
 - **Render:** an alert on 5xx rates. Watch the volume of `/api/track` and `/api/notifications/new-quote` requests for enumeration attempts, and consider rate limiting.
-- **Key rotation:** rotate the service-role key if it may have been exposed, and after any staff departure with access.
+- **Key rotation:** rotate the service-role key if it may have been exposed, and after any staff departure with access. Rotate integration webhook secrets the same way, following `WEBHOOK_SECRET_ROTATION.md`.
