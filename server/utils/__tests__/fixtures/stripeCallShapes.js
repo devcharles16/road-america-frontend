@@ -5,6 +5,8 @@
 const PRODUCTION_CHECKOUT_PARAMS = () => ({
   mode: 'payment',
   client_reference_id: 'RA-100300',
+  submit_type: 'book',
+  custom_text: { submit: { message: 'Your card will be authorized for this amount, not charged. We charge it only after a carrier accepts your shipment and we confirm the carrier assignment.' } },
   metadata: { reference_id: 'RA-100300', package: 'gold' },
   payment_intent_data: {
     capture_method: 'manual',

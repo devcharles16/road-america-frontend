@@ -82,7 +82,7 @@ test('cohort and totals', () => {
 });
 
 test('funnel is quote-level progression: website price views are not a stage; skipped steps still count', () => {
-  assert.deepEqual(m.funnel.map((s) => s.event), ['quote_submitted', 'pricing_approved', 'booking_opened', 'package_selected', 'booking_details_submitted', 'checkout_started', 'payment_authorized', 'payment_captured']);
+  assert.deepEqual(m.funnel.map((s) => s.event), ['quote_submitted', 'pricing_approved', 'booking_opened', 'package_selected', 'booking_pickup_started', 'booking_delivery_started', 'booking_details_submitted', 'checkout_started', 'payment_authorized', 'payment_captured']);
   // web, email, mixed, returning opened; goldonly selected without an opening row; skipped reached checkout.
   assert.equal(funnel.booking_opened.count, 6);
   assert.equal(funnel.package_selected.count, 5);

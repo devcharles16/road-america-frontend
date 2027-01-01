@@ -50,7 +50,7 @@ export function validateStripeKeyEnvironment(secretKey, environment) {
 // automatic capture) is rejected BEFORE the SDK is called, so a guard failure always means
 // "Stripe was not contacted".
 //
-//   checkout.sessions.create(params, { idempotencyKey })   params: exact allowlist (manual capture)
+//   checkout.sessions.create(params, { idempotencyKey })   params: exact allowlist (manual capture, Book button, authorization message)
 //   checkout.sessions.retrieve(id)
 //   checkout.sessions.expire(id)
 //   paymentIntents.retrieve(id [, { expand: ['latest_charge'] }])
@@ -149,7 +149,13 @@ const httpUrl = (v) => typeof v === 'string' && /^https?:\/\//.test(v);
 
 /** The exact Checkout Session parameters production sends (bookingRouter create-checkout-session-by-token). */
 function assertCheckoutCreateParams(operation, params) {
-  exactKeys(operation, 'params', params, ['mode', 'client_reference_id', 'metadata', 'payment_intent_data', 'line_items', 'success_url', 'cancel_url']);
+  exactKeys(operation, 'params', params, ['mode', 'client_reference_id', 'submit_type', 'custom_text', 'metadata', 'payment_intent_data', 'line_items', 'success_url', 'cancel_url']);
+  // Display only (Release 2): Stripe's button reads "Book" and shows the authorization message.
+  // Never customer details: customer_email and customer stay refused by the exact key list.
+  if (params.submit_type !== 'book') refuse(operation, 'params.submit_type must be book');
+  exactKeys(operation, 'params.custom_text', params.custom_text, ['submit']);
+  exactKeys(operation, 'params.custom_text.submit', params.custom_text.submit, ['message']);
+  if (!nonEmptyString(params.custom_text.submit.message) || params.custom_text.submit.message.length > 1200) refuse(operation, 'params.custom_text.submit.message must be a non-empty string of at most 1200 characters');
   if (params.mode !== 'payment') refuse(operation, 'params.mode must be payment');
   if (!nonEmptyString(params.client_reference_id)) refuse(operation, 'params.client_reference_id must be a non-empty string');
   assertBookingMetadata(operation, 'params.metadata', params.metadata);

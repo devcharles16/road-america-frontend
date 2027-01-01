@@ -97,7 +97,7 @@ test('U.S. Virgin Islands booking page: one total price, no breakdown or fee det
     return [200, {}];
   });
   await sleep(50);
-  for (const id of ['total', 'fee', 'carrier']) assert.equal($(id).closest('.price-row').style.display, 'none', id);
+  for (const id of ['total', 'carrier']) assert.equal($(id).closest('.price-row').style.display, 'none', id);
   assert.equal($('brokerFeeNote').style.display, 'none');
   assert.equal($('highlightLabel').textContent, 'Total transportation price (authorized at booking)');
   assert.equal($('highlightAmount').textContent, '$2,100.00');
@@ -110,8 +110,11 @@ test('mainland booking page keeps the full Silver/Gold breakdown', async () => {
     return [200, {}];
   });
   await sleep(50);
-  for (const id of ['total', 'fee', 'carrier']) assert.notEqual($(id).closest('.price-row').style.display, 'none', id);
+  for (const id of ['total', 'carrier']) assert.notEqual($(id).closest('.price-row').style.display, 'none', id);
   assert.notEqual($('brokerFeeNote').style.display, 'none');
+  // The authorization amount is shown once, highlighted (no duplicate fee row).
+  assert.equal($('highlightAmount').textContent, '$2,100.00');
+  assert.equal($('fee'), null);
 });
 
 // Customer-facing labels for stored values (display only; the stored values are unchanged).
@@ -136,4 +139,16 @@ test('booking summary: missing values keep their existing placeholders; an unkno
   assert.deepEqual(await shownLabels('', ''), ['—', 'To be confirmed']);
   assert.deepEqual(await shownLabels(null, null), ['—', 'To be confirmed']);
   assert.deepEqual(await shownLabels('Flatbed', 'Soon'), ['Flatbed', 'Soon']);
+});
+
+test('branded header shows the route, vehicle, transport and quote reference once the quote loads', async () => {
+  const { $ } = load('https://www.example.test/book/gold?token=abc.def', (path) => {
+    if (path === '/book/api/lookup-by-token') return [200, { ...LOOKUP, delivery: 'Tampa, FL', goldOnly: false, eligiblePackages: ['silver', 'gold'], transport: 'open' }];
+    if (path === '/book/api/booking-details-by-token') return [200, { details: null, confirmedPackage: null }];
+    return [200, {}];
+  });
+  await sleep(50);
+  assert.equal($('ctxRoute').textContent, 'Atlanta, GA → Tampa, FL');
+  assert.equal($('ctxVehicle').textContent, '2020 Toyota Camry · Open carrier');
+  assert.equal($('refTop').textContent, 'RA-200001');
 });

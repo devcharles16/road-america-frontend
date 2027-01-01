@@ -19,6 +19,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { eligiblePackages, isApprovedPricingStatus, isGoldOnlyDelivery, packageEligibility, pricingHoldReason, ELIGIBILITY_MESSAGES } from '../utils/quoteEligibility.js';
 import { recordJourneyEvent, channelFrom, deviceClass } from '../utils/journeyEvents.js';
 import { maskEmail } from '../utils/maskEmail.js';
+import { contactOnFile, maskedContactOnFile, isContactOnFile } from '../utils/customerContact.js';
 
 // Journey analytics helpers. Never awaited and never able to fail a request.
 // `src` is the booking link's ?src= (web = confirmation screen, email = quote
@@ -188,6 +189,8 @@ function quoteToResponse(quote, pkg) {
     eligiblePackages: quote.eligiblePackages,
     // Where the booking confirmation and shipment updates go, masked (never the full address).
     maskedEmail: maskEmail(quote.email),
+    // "I am the pickup/delivery contact": masked name and phone only; the server fills in the real ones.
+    contactOnFile: maskedContactOnFile(quote.row),
   };
 }
 
@@ -388,7 +391,20 @@ router.post('/api/submit-details-by-token', async (req, res) => {
       return res.status(409).json({ error: INELIGIBLE_SELECTION_MESSAGE, goldOnly: quote.goldOnly || undefined });
     }
 
-    const validation = validateBookingDetails(req.body || {});
+    // "I am the pickup/delivery contact": the server fills in the customer's own name and phone
+    // from the quote. The browser never receives them (it only ever shows a masked version).
+    const body = { ...(req.body || {}) };
+    for (const side of ['pickup', 'delivery']) {
+      if (body[`${side}ContactSelf`] !== true) continue;
+      const own = contactOnFile(quote.row);
+      if (!own) {
+        return res.status(400).json({ error: `We couldn't use the contact details on your quote. Please enter the ${side} contact's name and phone number.`, field: `${side}ContactName` });
+      }
+      body[`${side}ContactName`] = own.name;
+      body[`${side}ContactPhone`] = own.phone;
+    }
+
+    const validation = validateBookingDetails(body);
     if (!validation.valid) return res.status(400).json({ error: validation.error });
     const { fields } = validation;
 
@@ -541,12 +557,47 @@ router.post('/api/booking-details-by-token', async (req, res) => {
     if (detailsResult.error) throw detailsResult.error;
     if (selectionResult.error) throw selectionResult.error;
 
-    res.json({ details: detailsResult.data || null, confirmedPackage: selectionResult.data?.package || null });
+    // A saved contact that is the customer's own contact on file comes back masked, with a flag,
+    // so a booking link never reveals the customer's full name and phone number.
+    let details = detailsResult.data || null;
+    if (details) {
+      const quote = await getQuote(result.referenceId);
+      details = { ...details };
+      for (const side of ['pickup', 'delivery']) {
+        const self = isContactOnFile(quote?.row, details[`${side}_contact_name`], details[`${side}_contact_phone`]);
+        details[`${side}_contact_self`] = self;
+        if (self) {
+          details[`${side}_contact_name`] = null;
+          details[`${side}_contact_phone`] = null;
+        }
+      }
+    }
+
+    res.json({ details, confirmedPackage: selectionResult.data?.package || null });
   } catch (err) {
     console.error('Booking details lookup error', err);
     res.status(500).json({ error: 'Unable to retrieve your booking details right now.' });
   }
 });
+
+// Journey analytics for the booking page's pickup and delivery steps, so drop-off can be
+// measured at each step. Booking link only; records nothing but the step reached (once per
+// quote, whatever the number of visits) and never fails the page.
+const BOOKING_STEP_EVENTS = { pickup: 'booking_pickup_started', delivery: 'booking_delivery_started' };
+router.post('/api/booking-step-by-token', (req, res) => {
+  const event = BOOKING_STEP_EVENTS[req.body?.step];
+  if (!event) return res.status(400).json({ error: 'Invalid request.' });
+  const result = verifyBookingToken(req.body?.token);
+  if (!result.valid) return res.status(401).json({ error: 'This booking link is not valid.' });
+  const pkg = req.body?.package === 'silver' || req.body?.package === 'gold' ? req.body.package : undefined;
+  journey(req, result.referenceId, event, { channel: channelFrom(req.body?.src), pkg });
+  res.status(204).end();
+});
+
+// Shown on Stripe's page above the Book button. Stripe-hosted Checkout, no customer email prefill
+// (the booking link is the only credential, so a forwarded link must not reveal the address).
+export const CHECKOUT_AUTHORIZATION_MESSAGE =
+  'Your card will be authorized for this amount, not charged. We charge it only after a carrier accepts your shipment and we confirm the carrier assignment.';
 
 // Creates a Stripe Checkout Session (manual capture — an authorization
 // hold, never an immediate charge) for the package already confirmed in
@@ -662,6 +713,9 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
       // a given session, so this is safe without re-adding the parameter —
       // but see the deployment report for what to verify in the Dashboard.
       client_reference_id: referenceId,
+      // Stripe's button reads "Book"; the message says the card is authorized, not charged.
+      submit_type: 'book',
+      custom_text: { submit: { message: CHECKOUT_AUTHORIZATION_MESSAGE } },
       metadata: { reference_id: referenceId, package: pkg },
       payment_intent_data: {
         capture_method: 'manual',
@@ -739,6 +793,27 @@ router.post('/api/create-checkout-session-by-token', async (req, res) => {
   }
 });
 
+// Shipment progress for the booking confirmation timeline, from the staff-maintained tracking
+// status (shipment first, then the quote before conversion), the same sources as /api/track.
+// Coarse milestones only.
+const MILESTONE_BY_STATUS = {
+  'Carrier Assigned': 'carrier_assigned', 'Driver Assigned': 'carrier_assigned',
+  'In Transit': 'in_transit', Delivered: 'delivered', Canceled: 'canceled', Cancelled: 'canceled',
+};
+export function milestoneFromTrackingStatus(status) {
+  return MILESTONE_BY_STATUS[String(status ?? '').trim()] || null;
+}
+async function shipmentMilestone(referenceId) {
+  try {
+    const { data: shipment } = await supabase.from('shipments').select('status').eq('reference_id', referenceId).maybeSingle();
+    if (shipment) return milestoneFromTrackingStatus(shipment.status);
+    const { data: quote } = await supabase.from('quotes').select('website_tracking_status').eq('reference_id', referenceId).maybeSingle();
+    return milestoneFromTrackingStatus(quote?.website_tracking_status);
+  } catch {
+    return null;
+  }
+}
+
 // Lets booking.html poll the real, server-confirmed authorization status
 // after returning from Stripe Checkout — the redirect itself proves
 // nothing (a customer can navigate to the success URL without having
@@ -762,7 +837,11 @@ router.post('/api/payment-status-by-token', async (req, res) => {
       .maybeSingle();
     if (error) throw error;
 
-    res.json({ authorization: data || null });
+    // Only once a card hold exists: the confirmation page's timeline never runs ahead of it.
+    const milestone = data && ['authorized', 'capturing', 'captured', 'capture_uncertain'].includes(data.status)
+      ? await shipmentMilestone(result.referenceId)
+      : null;
+    res.json({ authorization: data || null, milestone });
   } catch (err) {
     console.error('Payment status lookup error', err);
     res.status(500).json({ error: 'Unable to check payment status right now.' });
