@@ -36,13 +36,20 @@ If any condition fails, the previous secret is simply not accepted. The current
 secret is unaffected. The reason appears once in the logs, for example
 `[webhook-auth] HUBSPOT_SYNC_WEBHOOK_SECRET_PREVIOUS is not accepted (missing_expiry).`
 
-With no `_PREVIOUS` variables set, behaviour is exactly as before.
+Before deploying, verify privately that the four current secrets are distinct.
+Two senders for the same endpoint may share its credential. If different endpoints
+share a current value, every affected endpoint rejects that value with 401.
+Distinct current values and valid independent previous credentials still work.
+Resolve any duplicates before rollout. Never paste values in logs or tickets.
+
+Use real calendar dates and hours 00 through 23. Invalid dates disable the
+retiring credential even if the runtime could normalize them into another month.
 
 Log lines to watch during a rotation:
 - `[webhook-auth] <NAME>: accepted the previous credential; overlap ends …`: a sender still uses the old secret.
 - `[webhook-auth] <NAME>: rejected (expired previous credential).`: a sender still uses the old secret after the overlap ended.
 - `[webhook-auth] <NAME>: rejected (incorrect credential | missing credential | malformed credential).`
-- `[webhook-auth] <NAME> has the same value as <OTHER>.`: two webhooks share a secret; rotate one of them.
+- `[webhook-auth] <NAME> has the same value as <OTHER>.`: the shared current value is blocked. Assign unique replacements to the affected endpoints.
 
 ## Planned rotation (one webhook at a time)
 
@@ -75,11 +82,11 @@ the old value and delete all three `_PREVIOUS` variables.
 
 - **Old secret, during an overlap:** delete `<NAME>_PREVIOUS`, or set
   `<NAME>_PREVIOUS_EXPIRES_AT` to a past time. It is rejected as soon as the
-  backend loads the change (saving settings restarts the service). Senders
+  backend loads the change on each instance. Senders
   still on the old value fail with 401 until updated.
 - **Current secret:** set `<NAME>` to a new value **without** a `_PREVIOUS`
   overlap, then update the senders. Requests with the compromised value are
-  rejected immediately. Expect 401s from senders until they are updated: the
+  rejected once all instances load the new settings. Expect 401s from senders until they are updated: the
   workflows that call these endpoints must be re-run or retried afterwards.
 - In both cases, review recent requests to that endpoint and the records it changes.
 

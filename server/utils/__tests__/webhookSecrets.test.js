@@ -253,6 +253,27 @@ describe('credential overlap', () => {
     });
   }
 
+  for (const [label, start, end, at] of [
+    ['non-leap February expiry', '2027-02-27T00:00Z', '2027-02-29T12:00Z', '2027-03-01T09:00Z'],
+    ['impossible start', '2027-04-31T01:00+02:00', '2027-05-02T00:00Z', '2027-05-01T08:00Z'],
+    ['hour rollover', '2027-01-02T00:00Z', '2027-01-02T24:00Z', '2027-01-02T09:00Z'],
+  ]) {
+    test(`rejects normalized timestamp: ${label}`, () => {
+      const env = overlapEnv(end);
+      env[`${SYNC}_PREVIOUS_STARTED_AT`] = start;
+      const { mw } = setup(SYNC, env, Date.parse(at));
+      assert.equal(call(mw, V.syncOld).status, 401);
+      assert.equal(call(mw, V.syncCurrent).nextCalled, true);
+    });
+  }
+
+  test('leap day with a timezone offset crossing midnight is valid', () => {
+    const env = overlapEnv('2028-02-29T01:00:00.123+02:00');
+    env[`${SYNC}_PREVIOUS_STARTED_AT`] = '2028-02-29T00:00+02:00';
+    const { mw } = setup(SYNC, env, Date.parse('2028-02-28T22:30Z'));
+    assert.equal(call(mw, V.syncOld).nextCalled, true);
+  });
+
   test('an oversized window stays invalid even after time advances and middleware restarts', () => {
     const env = overlapEnv(iso(NOW + MAX_OVERLAP_MS + HOUR));
     let now = NOW;
@@ -390,15 +411,31 @@ describe('cross-webhook isolation', () => {
     assert.equal(call(setup(CAPTURE, env).mw, shared).status, 401);
   });
 
-  test('duplicate current credentials keep working (backward compatible) but are reported by name only', () => {
+  test('duplicate current credentials are rejected on both routes and reported by name only', () => {
     const env = baseEnv({ [TRACKING]: V.syncCurrent });
     const { mw, log } = setup(SYNC, env);
-    assert.equal(call(mw, V.syncCurrent).nextCalled, true);
-    call(mw, V.syncCurrent);
+    assert.equal(call(mw, V.syncCurrent).status, 401);
+    assert.equal(call(setup(TRACKING, env).mw, V.syncCurrent).status, 401);
+    assert.equal(call(setup(CAPTURE, env).mw, V.captureCurrent).nextCalled, true);
+    assert.equal(call(mw, V.syncCurrent).status, 401);
     const warnings = log.lines.filter((l) => l.text.includes('same value as'));
     assert.equal(warnings.length, 1, 'reported once');
     assert.match(warnings[0].text, /HUBSPOT_TRACKING_WEBHOOK_SECRET/);
     assertNoSecretsIn(log);
+  });
+
+  test('a collision blocks only the shared value and resolves when settings change', () => {
+    const env = baseEnv({
+      [TRACKING]: V.syncCurrent,
+      [`${SYNC}_PREVIOUS`]: V.syncOld,
+      [`${SYNC}_PREVIOUS_STARTED_AT`]: iso(NOW),
+      [`${SYNC}_PREVIOUS_EXPIRES_AT`]: iso(NOW + HOUR),
+    });
+    const { mw } = setup(SYNC, env);
+    assert.equal(call(mw, V.syncCurrent).status, 401);
+    assert.equal(call(mw, V.syncOld).nextCalled, true);
+    env[TRACKING] = V.trackingCurrent;
+    assert.equal(call(mw, V.syncCurrent).nextCalled, true);
   });
 
   test('the registry lists the four webhook secrets, each once', () => {

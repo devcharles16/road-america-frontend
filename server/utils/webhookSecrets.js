@@ -3,12 +3,12 @@
 //
 // Each webhook has its own environment variable and nothing else:
 //
-//   <NAME>                          the current secret (required, unchanged behaviour)
+//   <NAME>                          the current secret (required, unique per webhook)
 //   <NAME>_PREVIOUS                 optional: the credential being retired
 //   <NAME>_PREVIOUS_STARTED_AT      fixed rotation start, ISO 8601 with timezone
 //   <NAME>_PREVIOUS_EXPIRES_AT      fixed end, at most 7 days after start
 //
-// With only <NAME> set, behaviour is exactly the same as before: one value,
+// With only a unique <NAME> set, behaviour is unchanged: one value,
 // exact match. The previous credential is accepted only while all three _PREVIOUS
 // variables are set, the expiry is valid and in the future, and the value is
 // not used by any other webhook. Anything else fails closed: it is never
@@ -67,6 +67,16 @@ export function providedProblem(provided, allowedLength = 0) {
   return null;
 }
 
+// Check the written date before applying the offset. Date.parse otherwise
+// silently carries February 29 in non-leap years into March.
+function parseRotationTime(text) {
+  if (!ISO_WITH_ZONE.test(text) || Number(text.slice(11, 13)) > 23) return NaN;
+  const day = text.slice(0, 10);
+  const midnight = Date.parse(day + 'T00:00:00Z');
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return NaN;
+  return Date.parse(text);
+}
+
 function peerValues(envVarName, env, peers) {
   const values = [];
   for (const peer of peers) {
@@ -96,12 +106,12 @@ export function resolvePrevious(envVarName, { env = process.env, now = Date.now(
   if (!hasExpiry) return { state: 'missing_expiry' };
 
   const expiryText = rawExpiry.trim();
-  const expiresAt = ISO_WITH_ZONE.test(expiryText) ? Date.parse(expiryText) : NaN;
+  const expiresAt = parseRotationTime(expiryText);
   if (!Number.isFinite(expiresAt)) return { state: 'invalid_expiry' };
   if (expiresAt <= now) return { state: 'expired', value: rawValue, expiresAt };
   // Validate the configured duration independently of request time and restarts.
   const startText = env[envVarName + '_PREVIOUS_STARTED_AT']?.trim();
-  const startedAt = startText && ISO_WITH_ZONE.test(startText) ? Date.parse(startText) : NaN;
+  const startedAt = parseRotationTime(startText || '');
   if (!Number.isFinite(startedAt)) return { state: 'invalid_start' };
   if (expiresAt <= startedAt) return { state: 'invalid_window' };
   if (expiresAt - startedAt > MAX_OVERLAP_MS) return { state: 'expiry_too_far' };
@@ -150,7 +160,7 @@ export function requireSharedSecret(envVarName, options = {}) {
     const sharedWith = peers.filter((p) => p !== envVarName && env[p] === current);
     if (sharedWith.length) {
       reportOnce(`shared:${sharedWith.join(',')}`,
-        `[webhook-auth] ${envVarName} has the same value as ${sharedWith.join(', ')}. Give each webhook its own secret.`);
+        `[webhook-auth] ${envVarName} has the same value as ${sharedWith.join(', ')}. Shared credential rejected. Give each webhook its own secret.`);
     }
 
     const provided = req.get(HEADER);
@@ -174,7 +184,7 @@ export function requireSharedSecret(envVarName, options = {}) {
     const candidate = previous.state === 'active' || previous.state === 'expired' ? previous.value : current;
     const matchesCandidate = secretsEqual(provided, candidate);
 
-    if (matchesCurrent) return next();
+    if (matchesCurrent && sharedWith.length === 0) return next();
 
     if (matchesCandidate && previous.state === 'active') {
       logger.warn(`[webhook-auth] ${envVarName}: accepted the previous credential; overlap ends ${new Date(previous.expiresAt).toISOString()}. Update the sender to the current credential.`);

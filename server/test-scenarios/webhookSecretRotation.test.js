@@ -170,6 +170,16 @@ describe('independent rotation of one webhook', () => {
     assert.equal((await post('capture', CURRENT.capture)).status, 400);
   });
 
+  test('duplicate current secrets cannot reach pricing or capture handlers', async () => {
+    process.env[NAMES.capture] = CURRENT.sync;
+    assert.equal((await post('sync', CURRENT.sync)).status, 401);
+    assert.equal((await post('capture', CURRENT.sync)).status, 401);
+    assert.equal((await post('tracking', CURRENT.tracking)).status, 400);
+    process.env[NAMES.capture] = CURRENT.capture;
+    assert.equal((await post('capture', CURRENT.capture)).status, 400);
+    assert.equal((await post('sync', CURRENT.sync)).status, 400);
+  });
+
   test('no log line contains a credential value', () => {
     assertNoSecretsLeaked([]);
   });
