@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async';
+import { formatPageTitle } from '../lib/pageTitle';
 
 interface SEOProps {
     title: string;
@@ -26,7 +27,7 @@ const SEO = ({
     return (
         <Helmet>
             {/* Standard Metadata */}
-            <title>{tabTitle || `${title} | Road America Auto Transport`}</title>
+            <title>{formatPageTitle(title, tabTitle)}</title>
             <meta name="description" content={description} />
             {keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')} />}
             <link rel="canonical" href={fullCanonical} />

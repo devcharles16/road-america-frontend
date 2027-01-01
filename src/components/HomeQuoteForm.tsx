@@ -22,6 +22,7 @@ import {
   type TransportType,
 } from "../services/shipmentsService";
 import { trackQuoteLead } from "../lib/metaPixel";
+import type { RoutePrefill } from "../lib/routePrefill";
 
 type FormState = {
   pickupCity: string;
@@ -123,8 +124,19 @@ function capitalizeFirst(value: string) {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 }
 
-export default function HomeQuoteForm() {
-  const [form, setForm] = useState<FormState>(DEFAULT_FORM);
+type HomeQuoteFormProps = {
+  /**
+   * Optional starting route (already validated, see src/lib/routePrefill.ts), e.g. from a
+   * /quote?pickup_city=… link. Only the starting values change: the fields stay editable and
+   * the payload, reCAPTCHA, notification and success flow are exactly the same.
+   */
+  initialRoute?: RoutePrefill;
+};
+
+export default function HomeQuoteForm({ initialRoute }: HomeQuoteFormProps = {}) {
+  // Computed once: a prefilled form starts (and, after a sent quote, restarts) on that route.
+  const [startForm] = useState<FormState>(() => ({ ...DEFAULT_FORM, ...initialRoute }));
+  const [form, setForm] = useState<FormState>(startForm);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -263,10 +275,10 @@ export default function HomeQuoteForm() {
   }
 
   function handleSuccessClose() {
-    // Same as /quote: close, reset the form, return to the start.
+    // Same as /quote: close, reset the form, return to the start (the prefilled route, if any).
     setShowSuccess(false);
     setCreatedQuote(null);
-    setForm(DEFAULT_FORM);
+    setForm(startForm);
     setStep(0);
     setErrors({});
     submittingRef.current = false;

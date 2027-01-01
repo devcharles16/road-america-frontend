@@ -42,7 +42,8 @@ import GlobalBanner from "./components/GlobalBanner";
 import AdminBannerPage from "./pages/AdminBannerPage";
 import CarShippingRoutesIndexPage from "./pages/CarShippingRoutesIndexPage";
 import RoutePage from "./pages/RoutePage";
-import { getAllRoutes } from "./data/routesData";
+import LegacyRouteRedirect from "./routes/LegacyRouteRedirect";
+import { canonicalRoutePath, getAllRoutes } from "./data/routesData";
 
 function App() {
   return (
@@ -71,9 +72,11 @@ function App() {
               (":slug" must be preceded by a literal "/" to be treated as a
               param — see compilePath in react-router's source), so a single
               "/auto-transport-:slug" catch-all can never work here. Explicit
-              per-route paths, generated from route.legacyPath, are the fix. */}
+              per-route paths, generated from route.legacyPath, are the fix.
+              Each one redirects to the canonical /car-shipping-routes/<slug>
+              page instead of rendering a duplicate copy of it. */}
           {getAllRoutes().map((route) => (
-            <Route key={route.id} path={route.legacyPath} element={<RoutePage routeId={route.id} />} />
+            <Route key={route.id} path={route.legacyPath} element={<LegacyRouteRedirect to={canonicalRoutePath(route)} />} />
           ))}
 
           {/* Blog (public) */}

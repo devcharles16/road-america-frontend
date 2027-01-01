@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.roadamericatransport.com/sitemap.xml
+Sitemap: https://roadamericatransport.com/sitemap.xml

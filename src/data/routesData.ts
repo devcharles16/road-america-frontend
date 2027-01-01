@@ -591,19 +591,35 @@ export const ROUTES_DATA: Record<string, RouteConfig> = {
     }
 };
 
+/** The one URL each route page is published (and canonicalized) at. */
+export function canonicalRoutePath(route: RouteConfig): string {
+    return `/car-shipping-routes/${route.slug}`;
+}
+
+/** Exact lookup only: an own key of ROUTES_DATA, never a partial or inherited match. */
 export function getRouteBySlug(slug: string): RouteConfig | undefined {
-    if (!slug) return undefined;
-    const cleanSlug = slug.toLowerCase().replace(/^\//, '').replace(/^car-shipping-routes\//, '').replace(/^auto-transport-/, '');
-    
-    // Direct match by id/slug
-    if (ROUTES_DATA[cleanSlug]) {
-        return ROUTES_DATA[cleanSlug];
-    }
-    
-    // Try matching legacyPath or id
-    return Object.values(ROUTES_DATA).find(
-        (route) => route.slug === cleanSlug || route.id === cleanSlug || route.legacyPath.endsWith(cleanSlug)
-    );
+    return slug && Object.prototype.hasOwnProperty.call(ROUTES_DATA, slug) ? ROUTES_DATA[slug] : undefined;
+}
+
+export type RouteLookup =
+    | { kind: "found"; route: RouteConfig }
+    | { kind: "redirect"; to: string }
+    | { kind: "not_found" };
+
+/**
+ * What /car-shipping-routes/:slug should do with a slug. Only the exact slug
+ * renders the page; a different-case spelling of a real slug redirects to it;
+ * anything else (partial names, prefixed paths, unknown routes) is not found.
+ * Earlier versions matched any suffix of a legacy path, so "/miami" or even
+ * "/i" rendered a full route page.
+ */
+export function resolveRouteSlug(slug: string | undefined): RouteLookup {
+    if (!slug) return { kind: "not_found" };
+    const exact = getRouteBySlug(slug);
+    if (exact) return { kind: "found", route: exact };
+    const lower = getRouteBySlug(slug.toLowerCase());
+    if (lower) return { kind: "redirect", to: canonicalRoutePath(lower) };
+    return { kind: "not_found" };
 }
 
 export function getAllRoutes(): RouteConfig[] {

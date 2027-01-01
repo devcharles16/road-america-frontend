@@ -3,12 +3,19 @@
 // /quote uses the same incremental quote form as the homepage (src/components/HomeQuoteForm.tsx):
 // same fields, validation, reCAPTCHA, createQuote payload, notification and success modal.
 // Styling reuses the homepage styles (homepageRefresh.css, scoped to .ra-home).
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import SEO from "../components/SEO";
 import HomeQuoteForm from "../components/HomeQuoteForm";
+import { parseRoutePrefill } from "../lib/routePrefill";
 import "./homepageRefresh.css";
 
 const QuotePage = () => {
+  // Optional, validated route prefill from the link (?pickup_city=…&delivery_state=…), read
+  // once on arrival. The canonical stays "/quote", so prefilled links are not separate pages.
+  const { search } = useLocation();
+  const [initialRoute] = useState(() => parseRoutePrefill(search));
+
   return (
     <div className="ra-home">
       <SEO
@@ -45,7 +52,7 @@ const QuotePage = () => {
             </ul>
             <Link className="text-link" to="/first-car-shipment">New to car shipping? Read: Your First Car Shipment, Explained ↗</Link>
           </div>
-          <HomeQuoteForm />
+          <HomeQuoteForm initialRoute={initialRoute} />
         </div>
       </section>
     </div>

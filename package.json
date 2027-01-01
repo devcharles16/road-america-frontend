@@ -14,7 +14,8 @@
     "test:security": "node --test \"tests/security/*.test.mjs\"",
     "security:exposure-check": "node scripts/security/check-public-exposure.mjs",
     "test:vision-db": "node --test tests/visionProjects.db.test.mjs",
-    "test:confirmation": "node --test \"tests/confirmation/*.test.ts\" \"tests/confirmation/*.test.mjs\""
+    "test:confirmation": "node --test \"tests/confirmation/*.test.ts\" \"tests/confirmation/*.test.mjs\"",
+    "test:routes": "node --test \"tests/routes/*.test.ts\""
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
