@@ -196,6 +196,7 @@ export async function sendQuoteConfirmationEmail(payload, { idempotencyKey } = {
   }
 
   const subject = "We’ve Received Your Transport Quote Request";
+  const trackingUrl = `${(process.env.FRONTEND_URL || "https://www.roadamericatransport.com").replace(/\/+$/, "")}/track?referenceId=${encodeURIComponent(referenceId || "")}`;
 
   const html = renderCustomerEmail({
     title: subject,
@@ -216,6 +217,7 @@ export async function sendQuoteConfirmationEmail(payload, { idempotencyKey } = {
                       ["Vehicle Height / Mods:", formatVehicleHeightMod(vehicleHeightMod)],
                       ["Transport Type:", `${transportType || "-"} transport`],
                     ])}`)}
+              ${referenceId ? emailParagraph(`You can <a href="${trackingUrl}" style="color:${EMAIL_COLORS.red};text-decoration:underline;">check the status of your request</a> using the email address you provided.`) : ""}
               ${emailParagraph("If you need to update any details, just reply to this email and our team will be happy to assist.")}
               ${emailParagraph("We look forward to taking great care of your vehicle.")}
               ${emailParagraph(`Warm regards,<br/><strong style="color:${EMAIL_COLORS.ink};">Road America Auto Transport</strong>`, { marginBottom: 20 })}`,

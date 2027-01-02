@@ -7,7 +7,8 @@
 // atomic PATCH guard and apply_website_tracking_status's own
 // status-distinct check) — this function does not re-derive that; it
 // trusts the caller's "this was a real change" decision and focuses
-// only on whether the customer wants to hear about it.
+// only on whether the milestone warrants a separate email and whether
+// the customer wants to hear about it.
 import supabase from "../supabaseClient.js";
 import { sendStatusUpdate } from "./transportStatus.js";
 import { generateNotificationPreferencesUrl } from "../utils/notificationPreferenceLinks.js";
@@ -49,6 +50,15 @@ async function isEnabledForCustomer(normalizedEmail) {
  * nothing here can undo or roll that back.
  */
 export async function notifyShipmentStatusChange({ referenceId, status, customerEmail, customerName, customerFirstName }) {
+  // Quote-stage communications have dedicated owners: the website sends the
+  // receipt and HubSpot sends the approved quote. Keep the tracking status
+  // itself current, but do not send another generic email for those milestones.
+  // "Submitted" is the supported legacy alias for "Request Submitted".
+  if (["Request Submitted", "Submitted", "Quoted"].includes(status)) {
+    console.log(`Status notification suppressed for ${referenceId}: ${status} is covered by dedicated quote communications.`);
+    return;
+  }
+
   const normalizedEmail = normalizeEmail(customerEmail);
   if (!normalizedEmail) {
     console.error(`Skipping status notification for ${referenceId}: no customer email on file.`);
