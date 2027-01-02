@@ -203,6 +203,9 @@ async function seedQuote({ pickupState = 'FL', deliveryState = 'FL', pickupCity 
   mem.booking_selections.push({ reference_id: REF, package: 'silver' });
 }
 
+// Keep valid availability fixtures in the future even when CI runs after a fixed calendar date.
+const fixtureBaseTime = Date.now();
+const availabilityDate = (daysAhead) => new Date(fixtureBaseTime + daysAhead * 86400000).toISOString().slice(0, 10);
 const INSTRUCTIONS = 'Customer asks for a specific delivery date and mentions items left in the vehicle.';
 const details = (over = {}) => ({
   token,
@@ -210,7 +213,7 @@ const details = (over = {}) => ({
   pickupContactName: 'Pat Example', pickupContactPhone: '5615550123',
   deliveryAddress: '200 Example Road', deliveryUnit: null, deliveryCity: 'Tampa', deliveryState: 'FL', deliveryZip: '33602',
   deliveryContactName: 'Sam Example', deliveryContactPhone: '8505550123',
-  vehicleAvailableDate: '2027-01-02', specialInstructions: INSTRUCTIONS,
+  vehicleAvailableDate: availabilityDate(2), specialInstructions: INSTRUCTIONS,
   termsVersion: '2026-12-10', termsAccepted: true,
   ...over,
 });
@@ -264,7 +267,7 @@ describe('review decisions (real SQL): identical before and after the migration;
     ['unchanged details', [{}], 'ready_for_payment', null],
     ['first submission with ZIP 32803 (sets the ZIP baseline)', [{ pickupZip: '32803' }], 'ready_for_payment', null],
     ['special instructions changed on resubmission', [{}, { specialInstructions: `${INSTRUCTIONS} Please call before delivery.` }], 'review_required', ['special_instructions']],
-    ['availability date changed on resubmission', [{}, { vehicleAvailableDate: '2027-01-05' }], 'review_required', ['vehicle_available_date']],
+    ['availability date changed on resubmission', [{}, { vehicleAvailableDate: availabilityDate(5) }], 'review_required', ['vehicle_available_date']],
     ['ZIP changed on resubmission', [{}, { pickupZip: '32803' }], 'review_required', ['pickup_zip']],
     ['different pickup city on first submission', [{ pickupCity: 'Miami', pickupZip: '33101' }], 'review_required', ['pickup_city']],
     ['different delivery city and state on first submission', [{ deliveryCity: 'Dothan', deliveryState: 'AL', deliveryZip: '36301' }], 'review_required', ['delivery_city', 'delivery_state']],
@@ -430,7 +433,7 @@ describe('complete cycle through the real routes', () => {
     await seedQuote();
     await submit();
     const sub = await submit({
-      deliveryCity: 'Tallahassee', deliveryZip: '32301', vehicleAvailableDate: '2027-01-04',
+      deliveryCity: 'Tallahassee', deliveryZip: '32301', vehicleAvailableDate: availabilityDate(4),
       specialInstructions: 'Line one.\nLine two.', deliveryContactPhone: '8505550199', pickupUnit: 'Apt 4',
     });
     assert.equal(sub.body.status, 'review_required');
@@ -442,7 +445,7 @@ describe('complete cycle through the real routes', () => {
     assert.deepEqual(a.changes.filter((c) => !c.triggered).map((c) => c.field), ['pickup_unit', 'delivery_contact_phone']);
     assert.equal(byField.delivery_contact_phone.previous, '8505550123');
     assert.equal(byField.delivery_contact_phone.submitted, '8505550199');
-    assert.equal(byField.vehicle_available_date.previous, '2027-01-02');
+    assert.equal(byField.vehicle_available_date.previous, availabilityDate(2));
     assert.equal(a.previousInstructions, INSTRUCTIONS, 'full previous instructions');
     assert.equal(a.newInstructions, 'Line one.\nLine two.', 'full new instructions with line breaks');
     const flagged = (await audit()).filter((x) => x.action === 'review_flagged');
@@ -464,7 +467,7 @@ describe('complete cycle through the real routes', () => {
     assert.equal(sync.status, 200);
     mem.booking_selections.push({ reference_id: REF, package: 'silver' });
 
-    const same = { pickupZip: '32803', vehicleAvailableDate: '2027-01-01' };
+    const same = { pickupZip: '32803', vehicleAvailableDate: availabilityDate(1) };
     assert.equal((await submit({ ...same, specialInstructions: 'Gate code at pickup.' })).body.status, 'ready_for_payment');
     const later = await submit({ ...same, specialInstructions: `Gate code at pickup. ${INSTRUCTIONS}` });
     assert.equal(later.body.status, 'review_required', 'changed instructions are reviewed (not a location problem)');
