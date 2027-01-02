@@ -25,6 +25,7 @@ import {
     HelpCircle
 } from "lucide-react";
 import SEO from "../components/SEO";
+import { SITE_URL } from "../config/site";
 import { trackConversion } from "../lib/analytics";
 import { trackQuoteLead } from "../lib/metaPixel";
 import VehicleSelector from "../components/VehicleSelector";
@@ -270,7 +271,7 @@ export default function RoutePage() {
     const isFormValid = requiredValues.every((v) => String(v ?? "").trim() !== "");
 
     const canonicalPath = canonicalRoutePath(route);
-    const fullCanonicalUrl = `https://roadamericatransport.com${canonicalPath}`;
+    const fullCanonicalUrl = `${SITE_URL}${canonicalPath}`;
 
     // Schema definitions
     const faqSchema = {
@@ -294,13 +295,13 @@ export default function RoutePage() {
                 "@type": "ListItem",
                 "position": 1,
                 "name": "Home",
-                "item": "https://roadamericatransport.com/",
+                "item": `${SITE_URL}/`,
             },
             {
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Car Shipping Routes",
-                "item": "https://roadamericatransport.com/car-shipping-routes",
+                "item": `${SITE_URL}/car-shipping-routes`,
             },
             {
                 "@type": "ListItem",

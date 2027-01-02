@@ -61,6 +61,34 @@ export function parseRoutePrefill(search: string): RoutePrefill {
   return out;
 }
 
+/** Stable identity of a prefill ("" when the link carries no usable route). */
+export function routePrefillKey(route: RoutePrefill | undefined): string {
+  if (!route) return "";
+  const parts = [route.pickupCity, route.pickupState, route.deliveryCity, route.deliveryState];
+  return parts.some(Boolean) ? parts.map((p) => p ?? "").join("|") : "";
+}
+
+type RouteFields = { pickupCity: string; pickupState: string; deliveryCity: string; deliveryState: string };
+
+/**
+ * A new explicit route selection arriving while the form already has values (same-tab
+ * navigation to another /quote?… link). Each end is replaced as a unit, city and state together,
+ * only if the link names it, so a link that sets just the delivery end keeps the customer's
+ * pickup, and a half-valid end can't pair a new city with an old state. Nothing else changes.
+ */
+export function applyRoutePrefill<T extends RouteFields>(form: T, route: RoutePrefill): T {
+  const next = { ...form };
+  if (route.pickupCity || route.pickupState) {
+    next.pickupCity = route.pickupCity ?? "";
+    next.pickupState = route.pickupState ?? "";
+  }
+  if (route.deliveryCity || route.deliveryState) {
+    next.deliveryCity = route.deliveryCity ?? "";
+    next.deliveryState = route.deliveryState ?? "";
+  }
+  return next;
+}
+
 /** Builds the /quote link a route page can use. Values are not validated here; /quote validates on arrival. */
 export function buildQuotePrefillSearch(route: RoutePrefill, extra: Record<string, string> = {}): string {
   const params = new URLSearchParams();

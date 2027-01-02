@@ -39,6 +39,8 @@ jobs:
         run: npm run test:vision-db
       - name: Quote confirmation screen tests (jsdom; no network)
         run: npm run test:confirmation
+      - name: Route page, sitemap, redirect and /quote prefill tests (no network)
+        run: npm run test:routes
 
   backend:
     runs-on: ubuntu-latest

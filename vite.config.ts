@@ -4,9 +4,9 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { getAllRoutes } from './src/data/routesData'
 
-// The live host: www.roadamericatransport.com 301-redirects here, so sitemap
-// URLs must use this form to match each page's canonical URL.
-const SITE_URL = 'https://roadamericatransport.com'
+// Same production URL as the canonical tags (www 301-redirects to it).
+import { SITE_URL } from './src/config/site'
+
 const API_BASE_URL = 'https://road-america-backend.onrender.com'
 
 // Regenerates sitemap.xml at build time from ROUTES_DATA and the live blog API,

@@ -3,7 +3,7 @@
 // /quote uses the same incremental quote form as the homepage (src/components/HomeQuoteForm.tsx):
 // same fields, validation, reCAPTCHA, createQuote payload, notification and success modal.
 // Styling reuses the homepage styles (homepageRefresh.css, scoped to .ra-home).
-import { useState } from "react";
+import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import SEO from "../components/SEO";
 import HomeQuoteForm from "../components/HomeQuoteForm";
@@ -11,10 +11,12 @@ import { parseRoutePrefill } from "../lib/routePrefill";
 import "./homepageRefresh.css";
 
 const QuotePage = () => {
-  // Optional, validated route prefill from the link (?pickup_city=…&delivery_state=…), read
-  // once on arrival. The canonical stays "/quote", so prefilled links are not separate pages.
+  // Optional, validated route prefill from the link (?pickup_city=…&delivery_state=…). Re-read on
+  // every navigation, so a new route link works even when /quote is already open; HomeQuoteForm
+  // decides what that may replace. The canonical stays "/quote", so prefilled links are not
+  // separate pages.
   const { search } = useLocation();
-  const [initialRoute] = useState(() => parseRoutePrefill(search));
+  const initialRoute = useMemo(() => parseRoutePrefill(search), [search]);
 
   return (
     <div className="ra-home">

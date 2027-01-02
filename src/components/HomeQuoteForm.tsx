@@ -22,7 +22,7 @@ import {
   type TransportType,
 } from "../services/shipmentsService";
 import { trackQuoteLead } from "../lib/metaPixel";
-import type { RoutePrefill } from "../lib/routePrefill";
+import { applyRoutePrefill, routePrefillKey, type RoutePrefill } from "../lib/routePrefill";
 
 type FormState = {
   pickupCity: string;
@@ -126,23 +126,37 @@ function capitalizeFirst(value: string) {
 
 type HomeQuoteFormProps = {
   /**
-   * Optional starting route (already validated, see src/lib/routePrefill.ts), e.g. from a
-   * /quote?pickup_city=… link. Only the starting values change: the fields stay editable and
+   * Optional route (already validated, see src/lib/routePrefill.ts), e.g. from a
+   * /quote?pickup_city=… link. Only the route values change: the fields stay editable and
    * the payload, reCAPTCHA, notification and success flow are exactly the same.
    */
   initialRoute?: RoutePrefill;
 };
 
 export default function HomeQuoteForm({ initialRoute }: HomeQuoteFormProps = {}) {
-  // Computed once: a prefilled form starts (and, after a sent quote, restarts) on that route.
-  const [startForm] = useState<FormState>(() => ({ ...DEFAULT_FORM, ...initialRoute }));
-  const [form, setForm] = useState<FormState>(startForm);
+  const incomingKey = routePrefillKey(initialRoute);
+  // The last explicit route selection applied; a sent quote restarts on it.
+  const [applied, setApplied] = useState<{ key: string; route: RoutePrefill }>(() => ({ key: incomingKey, route: initialRoute ?? {} }));
+  const [form, setForm] = useState<FormState>(() => ({ ...DEFAULT_FORM, ...initialRoute }));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createdQuote, setCreatedQuote] = useState<QuoteCreated | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+
+  // Same-tab navigation to a /quote link with a DIFFERENT route while the form is mounted:
+  // that explicit selection replaces the route ends it names (applyRoutePrefill) and shows the
+  // Route step so the change is visible. Vehicle, transport and contact entries are kept.
+  // A plain /quote link (no route) or the same route again never touches what the customer
+  // has typed. Adjusted during render (React's pattern for props-driven state), not in an effect.
+  if (incomingKey && incomingKey !== applied.key && initialRoute) {
+    setApplied({ key: incomingKey, route: initialRoute });
+    setForm((prev) => applyRoutePrefill(prev, initialRoute));
+    setStep(0);
+    setErrors({});
+    setSubmitError(null);
+  }
   const submittingRef = useRef(false); // synchronous lock against double clicks
   const cardRef = useRef<HTMLElement>(null);
 
@@ -278,7 +292,7 @@ export default function HomeQuoteForm({ initialRoute }: HomeQuoteFormProps = {})
     // Same as /quote: close, reset the form, return to the start (the prefilled route, if any).
     setShowSuccess(false);
     setCreatedQuote(null);
-    setForm(startForm);
+    setForm({ ...DEFAULT_FORM, ...applied.route });
     setStep(0);
     setErrors({});
     submittingRef.current = false;
