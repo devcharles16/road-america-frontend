@@ -1,4 +1,6 @@
 import { Helmet } from 'react-helmet-async';
+import { formatPageTitle } from '../lib/pageTitle';
+import { absoluteSiteUrl } from '../config/site';
 
 interface SEOProps {
     title: string;
@@ -19,14 +21,16 @@ const SEO = ({
     ogType = 'website',
     tabTitle,
 }: SEOProps) => {
-    const siteUrl = window.location.origin;
-    const fullCanonical = canonical ? (canonical.startsWith('http') ? canonical : `${siteUrl}${canonical}`) : window.location.href;
-    const fullOgImage = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`;
+    // Always the production host (src/config/site.ts), never the host the page happens to be
+    // served from, so deploy previews point search engines at production. Without an explicit
+    // canonical, the current path is used without its query string.
+    const fullCanonical = absoluteSiteUrl(canonical ?? window.location.pathname);
+    const fullOgImage = absoluteSiteUrl(ogImage);
 
     return (
         <Helmet>
             {/* Standard Metadata */}
-            <title>{tabTitle || `${title} | Road America Auto Transport`}</title>
+            <title>{formatPageTitle(title, tabTitle)}</title>
             <meta name="description" content={description} />
             {keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')} />}
             <link rel="canonical" href={fullCanonical} />

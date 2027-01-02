@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useLocation, Link, Navigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { US_STATES } from "../services/states";
 import QuoteSuccessModal from "../components/QuoteSuccessModal";
@@ -25,10 +25,11 @@ import {
     HelpCircle
 } from "lucide-react";
 import SEO from "../components/SEO";
+import { SITE_URL } from "../config/site";
 import { trackConversion } from "../lib/analytics";
 import { trackQuoteLead } from "../lib/metaPixel";
 import VehicleSelector from "../components/VehicleSelector";
-import { getRouteBySlug, ROUTES_DATA, type RouteConfig } from "../data/routesData";
+import { canonicalRoutePath, resolveRouteSlug, ROUTES_DATA, type RouteConfig } from "../data/routesData";
 
 export type QuoteFormState = {
     pickupCity: string;
@@ -71,14 +72,11 @@ function capitalizeFirst(value: string) {
     return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-interface RoutePageProps {
-    routeId?: string;
-}
-
-export default function RoutePage({ routeId }: RoutePageProps) {
+export default function RoutePage() {
     const params = useParams<{ slug?: string }>();
-    const activeSlug = routeId || params.slug || "";
-    const route = getRouteBySlug(activeSlug);
+    const location = useLocation();
+    const lookup = resolveRouteSlug(params.slug);
+    const route = lookup.kind === "found" ? lookup.route : undefined;
 
     const [form, setForm] = useState<QuoteFormState>({
         ...defaultForm,
@@ -105,8 +103,18 @@ export default function RoutePage({ routeId }: RoutePageProps) {
     }, [route]);
 
     if (!route) {
+        if (lookup.kind === "redirect") {
+            // Keep the query string (UTM tags) so attribution is not lost.
+            return <Navigate to={{ pathname: lookup.to, search: location.search, hash: location.hash }} replace />;
+        }
+        // The host still answers 200 (single-page app fallback), so tell
+        // search engines not to index this "soft 404" view.
         return (
             <div className="bg-brand-dark min-h-screen text-text-primary pt-32 pb-20 px-4 text-center">
+                <Helmet>
+                    <title>Route Not Found | Road America Auto Transport</title>
+                    <meta name="robots" content="noindex, follow" />
+                </Helmet>
                 <div className="max-w-md mx-auto bg-[#172B3D]/5 p-8 rounded-2xl border border-[#172B3D]/10">
                     <h1 className="text-3xl font-bold font-display mb-4">Route Not Found</h1>
                     <p className="text-text-primary mb-6 text-sm">
@@ -262,8 +270,8 @@ export default function RoutePage({ routeId }: RoutePageProps) {
 
     const isFormValid = requiredValues.every((v) => String(v ?? "").trim() !== "");
 
-    const canonicalPath = `/car-shipping-routes/${route.slug}`;
-    const fullCanonicalUrl = `https://roadamericatransport.com${canonicalPath}`;
+    const canonicalPath = canonicalRoutePath(route);
+    const fullCanonicalUrl = `${SITE_URL}${canonicalPath}`;
 
     // Schema definitions
     const faqSchema = {
@@ -287,13 +295,13 @@ export default function RoutePage({ routeId }: RoutePageProps) {
                 "@type": "ListItem",
                 "position": 1,
                 "name": "Home",
-                "item": "https://roadamericatransport.com/",
+                "item": `${SITE_URL}/`,
             },
             {
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Car Shipping Routes",
-                "item": "https://roadamericatransport.com/car-shipping-routes",
+                "item": `${SITE_URL}/car-shipping-routes`,
             },
             {
                 "@type": "ListItem",

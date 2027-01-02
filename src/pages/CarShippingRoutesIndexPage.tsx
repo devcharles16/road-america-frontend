@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import SEO from "../components/SEO";
+import { SITE_URL } from "../config/site";
 import { getAllRoutes } from "../data/routesData";
 import { Truck, Search, MapPin, Clock, ArrowRight, ShieldCheck, Star } from "lucide-react";
 
@@ -29,13 +30,13 @@ export default function CarShippingRoutesIndexPage() {
                 "@type": "ListItem",
                 "position": 1,
                 "name": "Home",
-                "item": "https://roadamericatransport.com/",
+                "item": `${SITE_URL}/`,
             },
             {
                 "@type": "ListItem",
                 "position": 2,
                 "name": "Car Shipping Routes",
-                "item": "https://roadamericatransport.com/car-shipping-routes",
+                "item": `${SITE_URL}/car-shipping-routes`,
             },
         ],
     };

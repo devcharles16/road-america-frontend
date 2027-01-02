@@ -14,6 +14,85 @@
   status = 200
   signed = "NETLIFY_PROXY_SIGNING_SECRET"
 
+# Legacy route URLs: permanent (301) redirects to each route page's one canonical
+# URL. Generated from legacyPath in src/data/routesData.ts (tests/routes checks
+# they match). Netlify keeps the visitor's query string (UTM tags) on these
+# redirects. They must stay ABOVE the single-page app fallback below.
+[[redirects]]
+  from = "/auto-transport-miami-to-new-york"
+  to = "/car-shipping-routes/miami-to-new-york"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-new-york-to-miami"
+  to = "/car-shipping-routes/new-york-to-miami"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-houston-to-los-angeles"
+  to = "/car-shipping-routes/houston-to-los-angeles"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-los-angeles-to-houston"
+  to = "/car-shipping-routes/los-angeles-to-houston"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-los-angeles-to-miami"
+  to = "/car-shipping-routes/los-angeles-to-miami"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-miami-to-los-angeles"
+  to = "/car-shipping-routes/miami-to-los-angeles"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-los-angeles-to-atlanta"
+  to = "/car-shipping-routes/los-angeles-to-atlanta"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-atlanta-to-los-angeles"
+  to = "/car-shipping-routes/atlanta-to-los-angeles"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-houston-to-miami"
+  to = "/car-shipping-routes/houston-to-miami"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-miami-to-houston"
+  to = "/car-shipping-routes/miami-to-houston"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-atlanta-to-miami"
+  to = "/car-shipping-routes/atlanta-to-miami"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-orlando-to-miami"
+  to = "/car-shipping-routes/orlando-to-miami"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-miami-to-orlando"
+  to = "/car-shipping-routes/miami-to-orlando"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-miami-to-charlotte"
+  to = "/car-shipping-routes/miami-to-charlotte"
+  status = 301
+
+[[redirects]]
+  from = "/auto-transport-charlotte-to-miami"
+  to = "/car-shipping-routes/charlotte-to-miami"
+  status = 301
+
 # Single-page app fallback (existing files are still served first).
 [[redirects]]
   from = "/*"

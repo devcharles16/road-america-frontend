@@ -5,7 +5,7 @@ import { Helmet } from "react-helmet-async";
 import { fetchPostBySlug, type BlogPost } from "../services/blogService";
 import SEO from "../components/SEO";
 
-const SITE_URL = "https://www.roadamericatransport.com";
+import { SITE_URL } from "../config/site";
 
 // Images inside article text: load lazily and never overflow on phones.
 const markdownComponents: Components = {
